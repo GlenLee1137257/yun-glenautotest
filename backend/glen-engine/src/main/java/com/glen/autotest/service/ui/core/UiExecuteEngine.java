@@ -63,6 +63,9 @@ public class UiExecuteEngine {
      * @return
      */
     public UiCaseResultDTO execute(CaseInfoDTO caseInfoDTO, String browser, List<UiCaseStepDO> stepList, Integer headlessMode) {
+        // 优化：预加载所有可能需要的元素和步骤引用（批量查询，避免N+1问题）
+        preloadElementsAndSteps(stepList);
+        
         //获取浏览器驱动，并且配置上下文
         WebDriver webDriver = SeleniumFetchUtil.getWebDriver(browser, headlessMode);
         SeleniumWebdriverContext.set(webDriver);
@@ -103,7 +106,114 @@ public class UiExecuteEngine {
                 log.error("关闭浏览器驱动失败",e);
             }
             SeleniumWebdriverContext.remove();
+            // 清理缓存
+            ElementCacheContext.remove();
         }
+    }
+    
+    /**
+     * 预加载所有可能需要的元素和步骤引用（优化性能，避免重复查询）
+     * @param stepList 用例步骤列表
+     */
+    private void preloadElementsAndSteps(List<UiCaseStepDO> stepList) {
+        if (stepList == null || stepList.isEmpty()) {
+            return;
+        }
+        
+        UiElementMapper uiElementMapper = SpringContextHolder.getBean(UiElementMapper.class);
+        UiCaseStepMapper uiCaseStepMapper = SpringContextHolder.getBean(UiCaseStepMapper.class);
+        
+        // 收集所有需要查询的元素ID和步骤ID
+        Set<Long> elementIds = new HashSet<>();
+        Set<Long> referStepIds = new HashSet<>();
+        
+        for (UiCaseStepDO step : stepList) {
+            // 收集元素ID
+            if (Boolean.TRUE.equals(step.getUseElementLibrary()) && step.getElementId() != null) {
+                elementIds.add(step.getElementId());
+            }
+            if (Boolean.TRUE.equals(step.getUseTargetElementLibrary()) && step.getTargetElementId() != null) {
+                elementIds.add(step.getTargetElementId());
+            }
+            
+            // 收集引用步骤ID
+            if ("REFER".equals(step.getStepType()) && step.getReferStepId() != null) {
+                referStepIds.add(step.getReferStepId());
+            }
+        }
+        
+        // 批量查询元素库
+        Map<Long, UiElementDO> elementCache = new HashMap<>();
+        if (!elementIds.isEmpty()) {
+            try {
+                List<UiElementDO> elements = uiElementMapper.selectBatchIds(new ArrayList<>(elementIds));
+                for (UiElementDO element : elements) {
+                    elementCache.put(element.getId(), element);
+                }
+                log.info("预加载元素库：共{}个元素", elementCache.size());
+            } catch (Exception e) {
+                log.warn("批量查询元素库失败，将使用单次查询降级方案", e);
+            }
+        }
+        ElementCacheContext.setElementCache(elementCache);
+        
+        // 批量查询引用步骤（递归收集所有可能引用的步骤）
+        Map<Long, UiCaseStepDO> stepCache = new HashMap<>();
+        if (!referStepIds.isEmpty()) {
+            try {
+                // 递归收集所有可能引用的步骤ID
+                Set<Long> allReferStepIds = collectAllReferStepIds(referStepIds, uiCaseStepMapper);
+                
+                // 批量查询所有步骤
+                if (!allReferStepIds.isEmpty()) {
+                    List<UiCaseStepDO> steps = uiCaseStepMapper.selectBatchIds(new ArrayList<>(allReferStepIds));
+                    for (UiCaseStepDO step : steps) {
+                        stepCache.put(step.getId(), step);
+                    }
+                    log.info("预加载引用步骤：共{}个步骤", stepCache.size());
+                }
+            } catch (Exception e) {
+                log.warn("批量查询引用步骤失败，将使用单次查询降级方案", e);
+            }
+        }
+        ElementCacheContext.setStepCache(stepCache);
+    }
+    
+    /**
+     * 递归收集所有可能引用的步骤ID（包括多层引用）
+     * @param initialStepIds 初始步骤ID集合
+     * @param uiCaseStepMapper 步骤Mapper
+     * @return 所有需要查询的步骤ID集合
+     */
+    private Set<Long> collectAllReferStepIds(Set<Long> initialStepIds, UiCaseStepMapper uiCaseStepMapper) {
+        Set<Long> allStepIds = new HashSet<>(initialStepIds);
+        Set<Long> toQuery = new HashSet<>(initialStepIds);
+        Set<Long> visited = new HashSet<>();
+        
+        while (!toQuery.isEmpty()) {
+            Set<Long> nextLevel = new HashSet<>();
+            for (Long stepId : toQuery) {
+                if (visited.contains(stepId)) {
+                    continue; // 避免循环引用
+                }
+                visited.add(stepId);
+                
+                try {
+                    UiCaseStepDO step = uiCaseStepMapper.selectById(stepId);
+                    if (step != null && "REFER".equals(step.getStepType()) && step.getReferStepId() != null) {
+                        if (!allStepIds.contains(step.getReferStepId())) {
+                            allStepIds.add(step.getReferStepId());
+                            nextLevel.add(step.getReferStepId());
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("查询步骤失败，stepId={}", stepId, e);
+                }
+            }
+            toQuery = nextLevel;
+        }
+        
+        return allStepIds;
     }
 
     private UiCaseResultDTO doExecute(UiCaseResultDTO result, List<UiCaseStepDO> stepList) {
@@ -215,7 +325,8 @@ public class UiExecuteEngine {
 
     /**
      * 递归解析引用步骤，并检测循环引用
-     * @param uiCaseStepMapper 步骤Mapper
+     * 优化：优先使用缓存，避免重复查询数据库
+     * @param uiCaseStepMapper 步骤Mapper（降级使用）
      * @param stepId 要解析的步骤ID
      * @param visitedStepIds 已访问的步骤ID集合（用于检测循环引用）
      * @return 解析后的步骤
@@ -228,9 +339,14 @@ public class UiExecuteEngine {
         
         visitedStepIds.add(stepId);
         
-        UiCaseStepDO step = uiCaseStepMapper.selectById(stepId);
-        if(step == null){
-            throw new IllegalArgumentException("引用的步骤不存在，stepId: " + stepId);
+        // 优化：优先从缓存获取
+        UiCaseStepDO step = ElementCacheContext.getStep(stepId);
+        if (step == null) {
+            // 缓存未命中，降级使用数据库查询
+            step = uiCaseStepMapper.selectById(stepId);
+            if(step == null){
+                throw new IllegalArgumentException("引用的步骤不存在，stepId: " + stepId);
+            }
         }
         
         // 如果被引用的步骤本身也是引用类型，则继续解析
@@ -256,7 +372,12 @@ public class UiExecuteEngine {
         // 只有当 useElementLibrary 为 true 时，才从元素库读取定位信息
         if(Boolean.TRUE.equals(uiCaseStepDO.getUseElementLibrary()) && uiCaseStepDO.getElementId() != null){
             try {
-                UiElementDO element = uiElementMapper.selectById(uiCaseStepDO.getElementId());
+                // 优化：优先从缓存获取
+                UiElementDO element = ElementCacheContext.getElement(uiCaseStepDO.getElementId());
+                if (element == null) {
+                    // 缓存未命中，降级使用数据库查询
+                    element = uiElementMapper.selectById(uiCaseStepDO.getElementId());
+                }
                 if(element != null){
                     // 从元素库读取最新定位信息（一处更新，全局生效）
                     uiCaseStepDO.setLocationType(element.getLocationType());
@@ -285,7 +406,12 @@ public class UiExecuteEngine {
         // 只有当 useTargetElementLibrary 为 true 时，才从元素库读取定位信息
         if(Boolean.TRUE.equals(uiCaseStepDO.getUseTargetElementLibrary()) && uiCaseStepDO.getTargetElementId() != null){
             try {
-                UiElementDO targetElement = uiElementMapper.selectById(uiCaseStepDO.getTargetElementId());
+                // 优化：优先从缓存获取
+                UiElementDO targetElement = ElementCacheContext.getElement(uiCaseStepDO.getTargetElementId());
+                if (targetElement == null) {
+                    // 缓存未命中，降级使用数据库查询
+                    targetElement = uiElementMapper.selectById(uiCaseStepDO.getTargetElementId());
+                }
                 if(targetElement != null){
                     // 从元素库读取最新定位信息
                     uiCaseStepDO.setTargetLocationType(targetElement.getLocationType());

@@ -36,19 +36,37 @@ public class UiElementModuleServiceImpl implements UiElementModuleService {
 
     @Override
     public List<UiElementModuleDTO> list(Long projectId) {
+        // 1. 查询所有模块
         LambdaQueryWrapper<UiElementModuleDO> queryWrapper = new LambdaQueryWrapper<>(UiElementModuleDO.class);
         queryWrapper.eq(UiElementModuleDO::getProjectId, projectId);
         List<UiElementModuleDO> list = uiElementModuleMapper.selectList(queryWrapper);
         List<UiElementModuleDTO> uiElementModuleDTOS = SpringBeanUtil.copyProperties(list, UiElementModuleDTO.class);
         
-        for (UiElementModuleDTO uiElementModuleDTO : uiElementModuleDTOS) {
-            Long moduleId = uiElementModuleDTO.getId();
-            LambdaQueryWrapper<UiElementDO> elementQueryWrapper = new LambdaQueryWrapper<>(UiElementDO.class);
-            elementQueryWrapper.eq(UiElementDO::getModuleId, moduleId);
-            List<UiElementDO> uiElementDOS = uiElementMapper.selectList(elementQueryWrapper);
-            List<UiElementDTO> uiElementDTOS = SpringBeanUtil.copyProperties(uiElementDOS, UiElementDTO.class);
-            uiElementModuleDTO.setList(uiElementDTOS);
+        if (uiElementModuleDTOS.isEmpty()) {
+            return uiElementModuleDTOS;
         }
+        
+        // 2. 收集所有模块ID
+        java.util.Set<Long> moduleIds = uiElementModuleDTOS.stream()
+                .map(UiElementModuleDTO::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        
+        // 3. 批量查询所有元素（一次查询，避免N+1问题）
+        LambdaQueryWrapper<UiElementDO> elementQueryWrapper = new LambdaQueryWrapper<>(UiElementDO.class);
+        elementQueryWrapper.in(UiElementDO::getModuleId, moduleIds);
+        List<UiElementDO> allElements = uiElementMapper.selectList(elementQueryWrapper);
+        
+        // 4. 按模块ID分组
+        java.util.Map<Long, List<UiElementDTO>> elementMap = allElements.stream()
+                .map(e -> SpringBeanUtil.copyProperties(e, UiElementDTO.class))
+                .collect(java.util.stream.Collectors.groupingBy(UiElementDTO::getModuleId));
+        
+        // 5. 设置元素列表
+        for (UiElementModuleDTO uiElementModuleDTO : uiElementModuleDTOS) {
+            List<UiElementDTO> elements = elementMap.getOrDefault(uiElementModuleDTO.getId(), new java.util.ArrayList<>());
+            uiElementModuleDTO.setList(elements);
+        }
+        
         return uiElementModuleDTOS;
     }
 

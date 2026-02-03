@@ -13,7 +13,7 @@ import com.glen.autotest.service.common.ProjectService;
 import com.glen.autotest.util.SpringBeanUtil;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -37,11 +37,28 @@ public class ProjectServiceImpl implements ProjectService {
         List<ProjectDO> projectDOS = projectMapper.selectList(null);
         List<ProjectDTO> projectDTOList = SpringBeanUtil.copyProperties(projectDOS, ProjectDTO.class);
         
+        // 优化：批量查询管理员信息（解决N+1查询问题）
+        Set<Long> adminIds = projectDTOList.stream()
+                .map(ProjectDTO::getProjectAdmin)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        
+        // 批量查询所有管理员信息
+        Map<Long, String> adminNameMap = new HashMap<>();
+        if (!adminIds.isEmpty()) {
+            List<Map<String, Object>> adminList = projectMapper.getAccountUsernamesByIds(adminIds);
+            // 将查询结果转换为Map，方便快速查找
+            for (Map<String, Object> admin : adminList) {
+                Long id = ((Number) admin.get("id")).longValue();
+                String username = (String) admin.get("username");
+                adminNameMap.put(id, username);
+            }
+        }
+        
         // 设置项目管理员名称
         for (ProjectDTO projectDTO : projectDTOList) {
             if (projectDTO.getProjectAdmin() != null) {
-                String adminName = projectMapper.getAccountUsernameById(projectDTO.getProjectAdmin());
-                projectDTO.setProjectAdminName(adminName);
+                projectDTO.setProjectAdminName(adminNameMap.get(projectDTO.getProjectAdmin()));
             }
         }
         

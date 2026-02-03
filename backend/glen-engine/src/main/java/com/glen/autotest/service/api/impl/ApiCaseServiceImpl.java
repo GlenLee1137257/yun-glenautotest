@@ -31,6 +31,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.function.Function;
+import java.util.Map;
 
 /**
  * Glen AutoTest Platform
@@ -201,20 +204,27 @@ public class ApiCaseServiceImpl implements ApiCaseService {
 
         log.info("开始批量执行接口用例，项目ID：{}，用例数量：{}", req.getProjectId(), req.getCaseIds().size());
 
+        // 优化1：批量查询所有用例（避免N+1查询问题）
+        LambdaQueryWrapper<ApiCaseDO> batchQueryWrapper = new LambdaQueryWrapper<>();
+        batchQueryWrapper.eq(ApiCaseDO::getProjectId, req.getProjectId())
+                        .in(ApiCaseDO::getId, req.getCaseIds());
+        List<ApiCaseDO> apiCaseDOList = apiCaseMapper.selectList(batchQueryWrapper);
+        
+        // 构建Map方便快速查找
+        Map<Long, ApiCaseDO> caseMap = apiCaseDOList.stream()
+                .collect(java.util.stream.Collectors.toMap(ApiCaseDO::getId, java.util.function.Function.identity()));
+
         List<Map<String, Object>> results = new ArrayList<>();
         int successCount = 0;
         int failCount = 0;
 
+        // 优化2：串行执行（接口用例执行较快，暂不并发，避免资源竞争）
         for (Long caseId : req.getCaseIds()) {
             Map<String, Object> result = new HashMap<>();
             result.put("caseId", caseId);
             
             try {
-                // 查询用例名称
-                LambdaQueryWrapper<ApiCaseDO> queryWrapper = new LambdaQueryWrapper<>();
-                queryWrapper.eq(ApiCaseDO::getProjectId, req.getProjectId())
-                           .eq(ApiCaseDO::getId, caseId);
-                ApiCaseDO apiCaseDO = apiCaseMapper.selectOne(queryWrapper);
+                ApiCaseDO apiCaseDO = caseMap.get(caseId);
                 
                 if (apiCaseDO == null) {
                     result.put("caseName", "未知用例");

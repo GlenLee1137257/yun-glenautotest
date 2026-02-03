@@ -156,20 +156,27 @@ public class UiCaseServiceImpl implements UiCaseService {
 
         log.info("开始批量执行UI用例，项目ID：{}，用例数量：{}", req.getProjectId(), req.getCaseIds().size());
 
+        // 优化：批量查询所有用例（避免N+1查询问题）
+        LambdaQueryWrapper<UiCaseDO> batchQueryWrapper = new LambdaQueryWrapper<>();
+        batchQueryWrapper.eq(UiCaseDO::getProjectId, req.getProjectId())
+                        .in(UiCaseDO::getId, req.getCaseIds());
+        List<UiCaseDO> uiCaseDOList = uiCaseMapper.selectList(batchQueryWrapper);
+        
+        // 构建Map方便快速查找
+        Map<Long, UiCaseDO> caseMap = uiCaseDOList.stream()
+                .collect(java.util.stream.Collectors.toMap(UiCaseDO::getId, java.util.function.Function.identity()));
+
         List<Map<String, Object>> results = new ArrayList<>();
         int successCount = 0;
         int failCount = 0;
 
+        // 注意：UI用例需要浏览器资源，串行执行避免资源竞争
         for (Long caseId : req.getCaseIds()) {
             Map<String, Object> result = new HashMap<>();
             result.put("caseId", caseId);
             
             try {
-                // 查询用例名称
-                LambdaQueryWrapper<UiCaseDO> queryWrapper = new LambdaQueryWrapper<>();
-                queryWrapper.eq(UiCaseDO::getProjectId, req.getProjectId())
-                           .eq(UiCaseDO::getId, caseId);
-                UiCaseDO uiCaseDO = uiCaseMapper.selectOne(queryWrapper);
+                UiCaseDO uiCaseDO = caseMap.get(caseId);
                 
                 if (uiCaseDO == null) {
                     result.put("caseName", "未知用例");

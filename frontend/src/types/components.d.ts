@@ -8,7 +8,6 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     ApiCaseStep: typeof import('./../components/NewOrEdit/ApiCaseStep.vue')['default']
-    ApiReportStepTimeline: typeof import('./../components/Report/ApiReportStepTimeline.vue')['default']
     AssertionComparisonTable: typeof import('./../components/Report/AssertionComparisonTable.vue')['default']
     EditableTable: typeof import('./../components/Table/EditableTable.vue')['default']
     ExecuteModal: typeof import('./../components/Execute/ExecuteModal.vue')['default']
@@ -19,6 +18,7 @@ declare module 'vue' {
     FormItemMethod: typeof import('./../components/FormItem/FormItemMethod.vue')['default']
     FormItemModules: typeof import('./../components/FormItem/FormItemModules.vue')['default']
     LayoutHeaderConfig: typeof import('./../components/Layouts/LayoutHeaderConfig.vue')['default']
+    LazyImage: typeof import('./../components/LazyImage.vue')['default']
     ModuleButton: typeof import('./../components/Module/ModuleButton.vue')['default']
     ModuleManager: typeof import('./../components/Module/ModuleManager.vue')['default']
     NewOrEditBody: typeof import('./../components/NewOrEdit/NewOrEditBody.vue')['default']
@@ -34,6 +34,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SimplyTableModal: typeof import('./../components/SimplyTableModal.vue')['default']
     TableModal: typeof import('./../components/TableModal.vue')['default']
+    UiReportDetailsExample: typeof import('./../components/UiReportDetailsExample.vue')['default']
     UploadFile: typeof import('./../components/UploadFile.vue')['default']
     VariableChainView: typeof import('./../components/Report/VariableChainView.vue')['default']
   }
