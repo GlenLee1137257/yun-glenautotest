@@ -41,6 +41,7 @@ export default defineConfig({
   server: {
     host: '0.0.0.0', // 允许外部访问
     port: 5173, // Vite默认端口
+    allowedHosts: true, // 允许 Cloudflare Tunnel 域名访问
     proxy: {
       '/account-service': {
         target: 'http://localhost:8000',

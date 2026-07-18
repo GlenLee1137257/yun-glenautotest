@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
  * @Remark Glen AutoTest Platform
  * @Version 1.0
  **/
-@Service
+//@Service
 @Slf4j
 public class KafkaSenderServiceImpl implements ResultSenderService {
 

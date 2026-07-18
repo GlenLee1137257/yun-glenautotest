@@ -17,7 +17,7 @@ import type { IBasic } from '~/types/apis/basic'
 const formModel = reactive({
   identifier: '',
   credential: '',
-  identityType: 'phone',
+  identityType: 'password',
 })
 
 const router = useRouter()

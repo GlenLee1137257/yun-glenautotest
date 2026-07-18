@@ -107,6 +107,13 @@
             <artifactId>selenium-java</artifactId>
         </dependency>
 
+        <!-- Playwright for Java：AI用例管理菜单使用的独立执行引擎，与Selenium完全分离 -->
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>1.49.0</version>
+        </dependency>
+
         <dependency>
             <groupId>org.redisson</groupId>
             <artifactId>redisson-spring-boot-starter</artifactId>

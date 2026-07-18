@@ -90,10 +90,10 @@ const dataSource = computed<(Omit<IExexuteList<T>, 'step'> & T)[]>(() => {
   const list = executeInfo.value.list
 
   return list.map((item: any) => {
-    // 后端返回的字段名是 apiCaseStep（API用例）或 uiCaseStep（UI用例），前端统一使用 step
-    const step = item.step || item.apiCaseStep || item.uiCaseStep
+    // 后端返回的字段名是 apiCaseStep（API用例）、uiCaseStep（Selenium UI）或 uiAiCaseStep（Playwright AI用例），前端统一使用 step
+    const step = item.step || item.apiCaseStep || item.uiCaseStep || item.uiAiCaseStep
     return {
-      ...objectOmit(item, ['step', 'apiCaseStep', 'uiCaseStep']),
+      ...objectOmit(item, ['step', 'apiCaseStep', 'uiCaseStep', 'uiAiCaseStep']),
       ...step,
     }
   })
@@ -121,6 +121,10 @@ function handleModalDetailsCancel() {
 defineExpose({
   setModalDetails,
 })
+
+function getModalContainer() {
+  return document.body
+}
 </script>
 
 <template>
@@ -129,16 +133,23 @@ defineExpose({
       v-model:open="modalDetails.visible"
       :title="modalDetails.title"
       width="50%"
+      :z-index="1200"
+      :get-container="getModalContainer"
+      destroy-on-close
       @ok="handleModalDetailsCancel"
       @cancel="handleModalDetailsCancel"
     >
-      <pre>{{ modalDetails.content }}</pre>
+      <pre style="white-space: pre-wrap; word-break: break-all">{{ modalDetails.content }}</pre>
     </Modal>
     <Modal
       v-model:open="visibleModel"
       :footer="null"
       title="执行结果"
-      width="70%"
+      width="90%"
+      :z-index="1100"
+      :get-container="getModalContainer"
+      wrap-class-name="execute-result-modal"
+      destroy-on-close
       @cancel="handleModalCancel"
     >
       <div
@@ -148,7 +159,7 @@ defineExpose({
       >
         <LoadingOutlined />
       </div>
-      <div v-else>
+      <div v-else class="execute-result-body">
         <ExecuteResult :model-value="executeInfo" :base-name="baseName" />
 
         <Table
@@ -156,6 +167,9 @@ defineExpose({
           :loading="loadingWithFetchExexuteInfo"
           :columns="columns"
           :data-source="dataSource"
+          :scroll="{ x: 1400, y: 480 }"
+          size="small"
+          row-key="num"
         >
           <template #bodyCell="{ column, record, index, text, value }">
             <template
@@ -191,7 +205,7 @@ defineExpose({
             </template>
 
             <template v-else-if="value">
-              <p truncate>{{ value }}</p>
+              <p truncate :title="String(value)">{{ value }}</p>
             </template>
 
             <template v-else-if="value == null || value === ''"> - </template>
@@ -210,3 +224,23 @@ defineExpose({
     </Modal>
   </div>
 </template>
+
+<style>
+.execute-result-modal .ant-modal {
+  max-width: 1400px;
+  top: 40px;
+  padding-bottom: 0;
+}
+.execute-result-modal .ant-modal-content {
+  overflow: hidden;
+}
+.execute-result-modal .ant-modal-body {
+  overflow: hidden;
+  max-height: calc(100vh - 160px);
+}
+.execute-result-body {
+  position: relative;
+  z-index: 1;
+  background: #fff;
+}
+</style>

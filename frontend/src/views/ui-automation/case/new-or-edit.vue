@@ -20,8 +20,8 @@ import type { IUIElement } from '~/types/apis/ui'
 import type { IUICaseStep } from '~/types/apis/ui-case'
 import type { AfterFetchContext } from '@vueuse/core/index.cjs'
 
-// eslint-disable-next-line no-console
-console.log('[UI元素库] UI用例 new-or-edit.vue 组件脚本已加载')
+import type { AiGenerateConfirmPayload, AiStep } from '~/components/AiGenerateDialog.vue'
+import AiGenerateDialog from '~/components/AiGenerateDialog.vue'
 
 type ResponseType = Record<
   | 'ui_location_type'
@@ -64,6 +64,68 @@ const elementList = ref<IUIElement[]>([])
 const selectedModuleId = ref<number>(-1)
 const elementModules = ref<any[]>([])
 const globalConfigStore = useGlobalConfigStore()
+
+// AI 生成对话框状态
+const aiDialogVisible = ref(false)
+
+// 将 AI 生成的步骤追加到当前用例表单的 stepList 中
+function appendAiSteps(formModel: any, steps: AiStep[]) {
+  const projectId = globalConfigStore.config.projectId
+  steps.forEach((step: any, index: number) => {
+    formModel.stepList.push({
+      ...defaultWithIUICaseStep,
+      num: formModel.stepList.length + 1,
+      name: step.name || `步骤${index + 1}`,
+      operationType: step.operationType,
+      locationType: step.locationType || '',
+      locationExpress: step.locationExpress || '',
+      value: step.value || '',
+      description: step.description || '',
+      isScreenshot: step.isScreenshot ?? false,
+      isContinue: step.isContinue ?? true,
+      projectId,
+    })
+  })
+}
+
+// 检查是否有 AI 生成的步骤（从列表页跳转过来）
+onMounted(() => {
+  const stepsJson = sessionStorage.getItem('ai_generated_steps')
+  if (!stepsJson) return
+  // 延迟确保子组件完全初始化
+  setTimeout(() => {
+    let steps: AiStep[] = []
+    try {
+      steps = JSON.parse(stepsJson)
+    } catch (e) {
+      console.error('AI 步骤解析失败', e)
+      sessionStorage.removeItem('ai_generated_steps')
+      return
+    }
+    // defineExpose 出去的 ref 在父组件访问时已被 Vue 自动解包，
+    // 这里 formModel 就是普通对象，不能再多写一层 .value
+    const formModel = stepsComponentRef.value?.formModel
+    if (!formModel || !Array.isArray(formModel.stepList)) {
+      message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
+      return
+    }
+    appendAiSteps(formModel, steps)
+    message.success(`已填充 ${steps.length} 个 AI 步骤`)
+    sessionStorage.removeItem('ai_generated_steps')
+  }, 500)
+})
+
+function handleAiGenerate(payload: AiGenerateConfirmPayload | AiStep[]) {
+  const steps = Array.isArray(payload) ? payload : payload?.steps
+  if (!steps || steps.length === 0) return
+  const formModel = stepsComponentRef.value?.formModel
+  if (!formModel || !Array.isArray(formModel.stepList)) {
+    message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
+    return
+  }
+  appendAiSteps(formModel, steps)
+  message.success(`已添加 ${steps.length} 个 AI 生成步骤`)
+}
 
 // 获取元素模块列表
 const fetchElementModulesUrl = computed(() => {
@@ -717,7 +779,7 @@ const handleStepTypeChange = (selectedStep: IUICaseStep, newType: string) => {
 
         <FormItemModules v-model:module-id="formModel.moduleId" />
 
-        <FormItemLevel v-model:level="formModel.level" />
+        <FormItemLevel v-model:level="formModel.level" label="用例等级" />
 
         <Form.Item label="描述">
           <Input.TextArea
@@ -970,4 +1032,10 @@ const handleStepTypeChange = (selectedStep: IUICaseStep, newType: string) => {
       </template>
     </Table>
   </Modal>
+
+  <!-- AI 智能生成对话框 -->
+  <AiGenerateDialog
+    v-model:visible="aiDialogVisible"
+    @confirm="handleAiGenerate"
+  />
 </template>

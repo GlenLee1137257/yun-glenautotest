@@ -147,6 +147,11 @@ const items = reactive<ItemType[]>([
         title: '用例管理',
         label: '用例管理',
       },
+      {
+        key: '/ui-automation/ai-case',
+        title: 'AI用例管理',
+        label: 'AI用例管理',
+      },
     ],
   },
   {

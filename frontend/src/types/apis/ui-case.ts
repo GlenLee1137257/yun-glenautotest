@@ -3,7 +3,7 @@ import type { IDict } from './dict'
 export const defualtWithIUICase: IUICase = {
   id: -1,
   moduleId: -1,
-  browser: '',
+  browser: 'CHROME', // 默认选中谷歌浏览器，避免AI生成/新建用例时浏览器为空导致执行失败
   name: '默认名称',
   level: 'p0',
   status: '未执行',

@@ -426,4 +426,73 @@ INSERT INTO `ui_element_module` VALUES (1, 5, '用户名输入框', NULL, '2026-
 INSERT INTO `ui_element_module` VALUES (2, 18, '登录页面输入用户名', NULL, '2026-01-27 14:15:52', '2026-01-27 14:16:10');
 INSERT INTO `ui_element_module` VALUES (3, 17, '默认', NULL, '2026-01-28 11:37:15', '2026-01-28 11:37:23');
 
+-- ----------------------------
+-- Table structure for ui_ai_case_module
+-- AI用例管理模块表（与ui_case_module完全独立，供Playwright引擎的AI用例管理菜单使用）
+-- ----------------------------
+DROP TABLE IF EXISTS `ui_ai_case_module`;
+CREATE TABLE `ui_ai_case_module`  (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `project_id` bigint UNSIGNED NULL DEFAULT NULL COMMENT '所属项目ID',
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT 'AI用例模块名称',
+  `gmt_create` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `gmt_modified` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_project_id`(`project_id` ASC) USING BTREE COMMENT '项目ID索引'
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'AI用例管理-模块表(Playwright引擎)' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Table structure for ui_ai_case
+-- AI用例管理主表，独立于ui_case（Selenium），执行引擎为Playwright
+-- ----------------------------
+DROP TABLE IF EXISTS `ui_ai_case`;
+CREATE TABLE `ui_ai_case`  (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `project_id` bigint UNSIGNED NULL DEFAULT NULL COMMENT '所属项目ID',
+  `module_id` bigint UNSIGNED NULL DEFAULT NULL COMMENT '所属AI用例模块ID',
+  `browser` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT 'CHROMIUM' COMMENT 'Playwright浏览器引擎 [CHROMIUM FIREFOX WEBKIT]',
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT 'AI用例名称',
+  `description` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT 'AI用例描述',
+  `level` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT 'p0' COMMENT '执行等级 [p0 p1 p2 p3]',
+  `headless_mode` tinyint(1) NULL DEFAULT 0 COMMENT '无头模式 0-显示窗口 1-无头模式',
+  `prompt` varchar(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '生成该用例时使用的AI自然语言描述',
+  `gmt_create` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `gmt_modified` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_module_id`(`module_id` ASC) USING BTREE COMMENT '模块ID索引',
+  INDEX `idx_project_module`(`project_id` ASC, `module_id` ASC) USING BTREE COMMENT '项目-模块组合索引',
+  INDEX `idx_level`(`level` ASC) USING BTREE COMMENT '执行等级索引'
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'AI用例管理-主表(Playwright引擎)' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Table structure for ui_ai_case_step
+-- AI用例管理步骤表，operation_type/location_type均为Playwright语义（与ui_case_step的Selenium语义完全独立）
+-- ----------------------------
+DROP TABLE IF EXISTS `ui_ai_case_step`;
+CREATE TABLE `ui_ai_case_step`  (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `project_id` bigint NULL DEFAULT NULL COMMENT '所属项目ID',
+  `case_id` bigint UNSIGNED NOT NULL COMMENT '所属AI用例ID',
+  `num` bigint UNSIGNED NULL DEFAULT 1 COMMENT '序号',
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '步骤名称',
+  `operation_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '步骤操作类型(Playwright语义，如PAGE_GOTO/CLICK/FILL等)',
+  `location_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '元素定位类型 [CSS_SELECTOR XPATH TEXT TEST_ID]',
+  `location_express` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '元素定位表达式',
+  `target_location_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '拖拽目标元素定位类型',
+  `target_location_express` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '拖拽目标元素定位表达式',
+  `value` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '步骤值',
+  `expect_key` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '预期属性',
+  `expect_value` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '预期值',
+  `description` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '步骤描述',
+  `is_continue` tinyint UNSIGNED NULL DEFAULT 0 COMMENT '断言失败是否继续执行',
+  `is_screenshot` tinyint UNSIGNED NULL DEFAULT 0 COMMENT '是否截图',
+  `force_wait` bigint UNSIGNED NULL DEFAULT 0 COMMENT '步骤执行后强制等待毫秒数(便于有头模式观察)',
+  `gmt_create` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `gmt_modified` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_project_id`(`project_id` ASC) USING BTREE COMMENT '项目ID索引',
+  INDEX `idx_case_id`(`case_id` ASC) USING BTREE COMMENT '用例ID索引',
+  INDEX `idx_case_num`(`case_id` ASC, `num` ASC) USING BTREE COMMENT '用例-序号组合索引'
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'AI用例管理-步骤表(Playwright引擎)' ROW_FORMAT = Dynamic;
+
 SET FOREIGN_KEY_CHECKS = 1;

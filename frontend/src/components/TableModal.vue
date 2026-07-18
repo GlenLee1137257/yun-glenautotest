@@ -24,6 +24,8 @@ const props = withDefaults(
     anotherTableDataSource?: T[]
     showEditor?: boolean
     enableBatchExecution?: boolean
+    /** 是否显示「新增」按钮，AI 用例等场景可关闭，仅保留自定义入口 */
+    showAddButton?: boolean
   }>(),
   {
     showEditor: false,
@@ -31,6 +33,7 @@ const props = withDefaults(
     loadingWithAnotherTableDataSource: false,
     anotherTableDataSource: () => [],
     enableBatchExecution: false,
+    showAddButton: true,
   },
 )
 
@@ -460,9 +463,12 @@ function handleClearSelection() {
     <div mt>
       <div mb flex items-center justify-between>
         <div space-x-2>
-          <Button type="primary" @click="pushNewOrEdit()"
-            >新增{{ localizedName }}</Button
-          >
+          <Button
+            v-if="showAddButton"
+            type="primary"
+            @click="pushNewOrEdit()"
+          >新增{{ localizedName }}</Button>
+          <slot name="extra-actions" />
           <!-- <Button type="primary">导入{{ localizedName }}</Button> -->
         </div>
         <div flex space-x-2>
@@ -521,6 +527,7 @@ function handleClearSelection() {
       <Table
         :row-selection="rowSelection"
         :columns="columns"
+        :scroll="{ x: 1200 }"
         :loading="
           !notFetchDefaultData
             ? loadingWithGetTableDataSource!
@@ -544,18 +551,21 @@ function handleClearSelection() {
           <template
             v-if="['gmtCreate', 'gmtModified'].includes(column.key!.toString())"
           >
-            {{
-              dayjs(record[column.key as string]).format(
-                'YYYY-MM-DD - HH:mm:ss',
-              )
-            }}
+            <span class="table-time-cell">
+              {{
+                dayjs(record[column.key as string]).format(
+                  'YYYY-MM-DD HH:mm:ss',
+                )
+              }}
+            </span>
           </template>
 
           <template v-if="column.key === 'operation'">
-            <div>
+            <div class="table-operation-actions">
               <Button
                 v-if="!showEditor"
                 type="link"
+                size="small"
                 @click="handleEdit(record as T)"
                 >编辑</Button
               >
@@ -571,7 +581,7 @@ function handleClearSelection() {
                 title="确认是否删除？"
                 @confirm="handleDelete((record as T).id)"
               >
-                <Button type="link">删除</Button>
+                <Button type="link" size="small">删除</Button>
               </Popconfirm>
             </div>
           </template>
@@ -752,6 +762,25 @@ function handleClearSelection() {
 .tip-text {
   color: #d46b08;
   font-size: 13px;
+}
+
+.table-time-cell {
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.table-operation-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  white-space: nowrap;
+}
+
+.table-operation-actions .ant-btn-link {
+  padding-inline: 4px;
+  height: auto;
 }
 
 /* 滚动条样式 */

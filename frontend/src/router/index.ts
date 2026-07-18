@@ -85,6 +85,16 @@ export const routerMetas: Record<string, RouteMeta> = {
               },
             },
           },
+          'ai-case': {
+            title: 'AI用例管理',
+            path: '/ui-automation/ai-case',
+            children: {
+              'new-or-edit': {
+                title: '新建/编辑页面',
+                path: '/ui-automation/ai-case/new-or-edit',
+              },
+            },
+          },
         },
       },
       'stress-test': {

@@ -60,6 +60,8 @@ declare module 'vue-router/auto/routes' {
     '/stress-test/manager/': RouteRecordInfo<'/stress-test/manager/', '/stress-test/manager', Record<never, never>, Record<never, never>>,
     '/stress-test/manager/new-or-edit': RouteRecordInfo<'/stress-test/manager/new-or-edit', '/stress-test/manager/new-or-edit', Record<never, never>, Record<never, never>>,
     '/test-plan/time-plan': RouteRecordInfo<'/test-plan/time-plan', '/test-plan/time-plan', Record<never, never>, Record<never, never>>,
+    '/ui-automation/ai-case/': RouteRecordInfo<'/ui-automation/ai-case/', '/ui-automation/ai-case', Record<never, never>, Record<never, never>>,
+    '/ui-automation/ai-case/new-or-edit': RouteRecordInfo<'/ui-automation/ai-case/new-or-edit', '/ui-automation/ai-case/new-or-edit', Record<never, never>, Record<never, never>>,
     '/ui-automation/case/': RouteRecordInfo<'/ui-automation/case/', '/ui-automation/case', Record<never, never>, Record<never, never>>,
     '/ui-automation/case/new-or-edit': RouteRecordInfo<'/ui-automation/case/new-or-edit', '/ui-automation/case/new-or-edit', Record<never, never>, Record<never, never>>,
     '/ui-automation/elements/': RouteRecordInfo<'/ui-automation/elements/', '/ui-automation/elements', Record<never, never>, Record<never, never>>,

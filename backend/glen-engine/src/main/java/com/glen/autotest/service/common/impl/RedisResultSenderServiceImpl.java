@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
  * @Remark Glen AutoTest Platform
  * @Version 1.0
  **/
-//@Service
+@Service
 public class RedisResultSenderServiceImpl implements ResultSenderService {
     @Override
     public void sendResult(CaseInfoDTO caseInfoDTO, TestTypeEnum testTypeEnum, String result) {
