@@ -34,6 +34,13 @@ const route = useRoute()
 function handleAiConfirm(payload: AiGenerateConfirmPayload) {
   const steps = payload?.steps
   if (!steps || steps.length === 0) return
+
+  const temporaryStore = useTemporaryStore()
+  if (!temporaryStore.selectedModuleId || temporaryStore.selectedModuleId === -1) {
+    message.warning('当前项目还没有 AI 用例模块，请先点击模块区域「+」创建模块后再填充')
+    return
+  }
+
   sessionStorage.setItem(
     'ai_generated_playwright_case',
     JSON.stringify({
@@ -68,7 +75,7 @@ function handleExecute(id: number) {
   <!-- 列表放前面，执行弹窗放后面，避免同级层叠时背景操作列盖住弹窗 -->
   <TableModal
     base-name="ui_ai_case"
-    localized-name="AI 用例"
+    localized-name="Playwright 用例"
     :columns="columns"
     :enable-batch-execution="true"
     :show-add-button="false"

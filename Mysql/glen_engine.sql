@@ -141,4 +141,21 @@ CREATE TABLE `stress_case_module`  (
 INSERT INTO `stress_case_module` VALUES (1, 17, '课程接口压测', '2026-01-21 19:18:41', '2026-01-21 19:37:50');
 INSERT INTO `stress_case_module` VALUES (3, 18, '商品列表页面压测', '2026-01-21 22:50:53', '2026-01-21 23:30:49');
 
+-- ----------------------------
+-- Table structure for notify_config
+-- ----------------------------
+DROP TABLE IF EXISTS `notify_config`;
+CREATE TABLE `notify_config`  (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `project_id` bigint UNSIGNED NOT NULL COMMENT '所属项目ID',
+  `channel` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'FEISHU' COMMENT '通知渠道 FEISHU',
+  `enabled` tinyint NOT NULL DEFAULT 0 COMMENT '是否启用 0禁用 1启用',
+  `webhook` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT 'Webhook地址',
+  `gmt_create` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `gmt_modified` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_project_channel`(`project_id` ASC, `channel` ASC) USING BTREE,
+  INDEX `idx_project_id`(`project_id` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '消息通知配置' ROW_FORMAT = Dynamic;
+
 SET FOREIGN_KEY_CHECKS = 1;

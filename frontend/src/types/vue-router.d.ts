@@ -53,6 +53,7 @@ declare module 'vue-router/auto/routes' {
     '/register': RouteRecordInfo<'/register', '/register', Record<never, never>, Record<never, never>>,
     '/report/interface/': RouteRecordInfo<'/report/interface/', '/report/interface', Record<never, never>, Record<never, never>>,
     '/report/interface/details': RouteRecordInfo<'/report/interface/details', '/report/interface/details', Record<never, never>, Record<never, never>>,
+    '/report/notify/': RouteRecordInfo<'/report/notify/', '/report/notify', Record<never, never>, Record<never, never>>,
     '/report/stress/': RouteRecordInfo<'/report/stress/', '/report/stress', Record<never, never>, Record<never, never>>,
     '/report/stress/details': RouteRecordInfo<'/report/stress/details', '/report/stress/details', Record<never, never>, Record<never, never>>,
     '/report/ui/': RouteRecordInfo<'/report/ui/', '/report/ui', Record<never, never>, Record<never, never>>,
@@ -66,6 +67,8 @@ declare module 'vue-router/auto/routes' {
     '/ui-automation/case/new-or-edit': RouteRecordInfo<'/ui-automation/case/new-or-edit', '/ui-automation/case/new-or-edit', Record<never, never>, Record<never, never>>,
     '/ui-automation/elements/': RouteRecordInfo<'/ui-automation/elements/', '/ui-automation/elements', Record<never, never>, Record<never, never>>,
     '/ui-automation/elements/new-or-edit': RouteRecordInfo<'/ui-automation/elements/new-or-edit', '/ui-automation/elements/new-or-edit', Record<never, never>, Record<never, never>>,
+    '/ui-automation/pw-elements/': RouteRecordInfo<'/ui-automation/pw-elements/', '/ui-automation/pw-elements', Record<never, never>, Record<never, never>>,
+    '/ui-automation/pw-elements/new-or-edit': RouteRecordInfo<'/ui-automation/pw-elements/new-or-edit', '/ui-automation/pw-elements/new-or-edit', Record<never, never>, Record<never, never>>,
   }
 }
 

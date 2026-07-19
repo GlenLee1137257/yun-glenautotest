@@ -360,8 +360,18 @@ onMounted(async () => {
 })
 
 // 对外暴露表单模型，便于父组件通过 ref 访问 stepList 等数据
+// getFormModel：始终返回解包后的普通对象，避免父组件拿到 Ref 导致 stepList 读失败
+function getFormModel() {
+  const model = formModel.value as T & { stepList?: unknown[] }
+  if (!model.stepList || !Array.isArray(model.stepList)) {
+    ;(model as any).stepList = []
+  }
+  return model
+}
+
 defineExpose({
   formModel,
+  getFormModel,
 })
 </script>
 

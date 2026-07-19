@@ -66,7 +66,7 @@ export const routerMetas: Record<string, RouteMeta> = {
         title: 'UI自动化',
         children: {
           elements: {
-            title: '元素库管理',
+            title: 'Selenium / 元素库管理',
             path: '/ui-automation/elements',
             children: {
               'new-or-edit': {
@@ -76,7 +76,7 @@ export const routerMetas: Record<string, RouteMeta> = {
             },
           },
           case: {
-            title: '用例管理',
+            title: 'Selenium / 用例管理',
             path: '/ui-automation/case',
             children: {
               'new-or-edit': {
@@ -85,8 +85,18 @@ export const routerMetas: Record<string, RouteMeta> = {
               },
             },
           },
+          'pw-elements': {
+            title: 'Playwright / 元素库管理',
+            path: '/ui-automation/pw-elements',
+            children: {
+              'new-or-edit': {
+                title: '新建/编辑页面',
+                path: '/ui-automation/pw-elements/new-or-edit',
+              },
+            },
+          },
           'ai-case': {
-            title: 'AI用例管理',
+            title: 'Playwright / 用例管理',
             path: '/ui-automation/ai-case',
             children: {
               'new-or-edit': {
@@ -130,6 +140,10 @@ export const routerMetas: Record<string, RouteMeta> = {
           stress: {
             title: '性能测试',
             path: '/report/stress',
+          },
+          notify: {
+            title: '消息通知',
+            path: '/report/notify',
           },
         },
       },

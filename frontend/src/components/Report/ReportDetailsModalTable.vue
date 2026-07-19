@@ -12,6 +12,26 @@ defineProps<{
 }>()
 
 const route = useRoute()
+
+/** 从路由路径推断报告类型（飞书外链常只有 id，没有 type） */
+function resolveReportTypeFromRoute(): string {
+  const path = route.path || ''
+  if (path.includes('/report/ui')) {
+    return 'UI'
+  }
+  if (path.includes('/report/interface')) {
+    return 'API'
+  }
+  if (path.includes('/report/stress')) {
+    return 'STRESS'
+  }
+  const queryType = route.query.type
+  if (typeof queryType === 'string' && queryType) {
+    return queryType.toUpperCase()
+  }
+  return 'UI'
+}
+
 const pageConfig = reactive<{
   page: number
   size: number
@@ -22,7 +42,7 @@ const pageConfig = reactive<{
   page: 1,
   size: 8,
   reportId: undefined,
-  type: 'STRESS',
+  type: resolveReportTypeFromRoute(),
   totalSize: 0,
 })
 
@@ -82,8 +102,13 @@ async function reFetch() {
 onMounted(() => {
   if (route.query.id) {
     pageConfig.reportId = Number(route.query.id)
-    pageConfig.type = route.query.type as string
   }
+  // query.type 优先；缺失时按路径推断，避免 type=undefined 触发后端「系统异常」
+  const queryType = route.query.type
+  pageConfig.type =
+    typeof queryType === 'string' && queryType
+      ? queryType.toUpperCase()
+      : resolveReportTypeFromRoute()
   reFetch()
 })
 </script>

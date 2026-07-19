@@ -17,6 +17,7 @@ import com.glen.autotest.mapper.ApiMapper;
 import com.glen.autotest.model.ApiCaseStepDO;
 import com.glen.autotest.model.ApiDO;
 import com.glen.autotest.model.EnvironmentDO;
+import com.glen.autotest.service.common.FeishuNotifyService;
 import com.glen.autotest.service.common.ResultSenderService;
 import com.glen.autotest.util.*;
 import org.apache.commons.lang3.StringUtils;
@@ -50,11 +51,14 @@ public class ApiExecuteEngine {
 
     private ResultSenderService resultSenderService;
 
+    private FeishuNotifyService feishuNotifyService;
+
     public ApiExecuteEngine(ReportDTO reportDTO){
         this.reportDTO = reportDTO;
         environmentMapper = SpringContextHolder.getBean(EnvironmentMapper.class);
         apiMapper = SpringContextHolder.getBean(ApiMapper.class);
         resultSenderService = SpringContextHolder.getBean(ResultSenderService.class);
+        feishuNotifyService = SpringContextHolder.getBean(FeishuNotifyService.class);
     }
 
     /**
@@ -102,6 +106,17 @@ public class ApiExecuteEngine {
 
             //发送结果
             resultSenderService.sendResult(caseInfoDTO, TestTypeEnum.API, JsonUtil.obj2Json(result));
+            feishuNotifyService.notifyAfterCaseExecute(
+                    reportDTO,
+                    TestTypeEnum.API,
+                    Boolean.TRUE.equals(result.getExecuteState()),
+                    result.getQuantity(),
+                    result.getPassQuantity(),
+                    result.getFailQuantity(),
+                    caseInfoDTO == null ? null : caseInfoDTO.getId(),
+                    result.getStartTime(),
+                    result.getEndTime(),
+                    result.getExpendTime());
             return result;
         }finally {
             //释放相关资源

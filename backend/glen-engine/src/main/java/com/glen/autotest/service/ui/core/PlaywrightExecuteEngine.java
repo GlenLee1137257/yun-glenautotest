@@ -13,6 +13,7 @@ import com.glen.autotest.dto.UiOperationResultDTO;
 import com.glen.autotest.dto.common.CaseInfoDTO;
 import com.glen.autotest.enums.TestTypeEnum;
 import com.glen.autotest.model.UiAiCaseStepDO;
+import com.glen.autotest.service.common.FeishuNotifyService;
 import com.glen.autotest.service.common.FileService;
 import com.glen.autotest.service.common.ResultSenderService;
 import com.glen.autotest.service.ui.PlaywrightDispatcherService;
@@ -46,11 +47,14 @@ public class PlaywrightExecuteEngine {
 
     private FileService fileService;
 
+    private FeishuNotifyService feishuNotifyService;
+
     public PlaywrightExecuteEngine(ReportDTO reportDTO) {
         this.reportDTO = reportDTO;
         resultSenderService = SpringContextHolder.getBean(ResultSenderService.class);
         playwrightDispatcherService = SpringContextHolder.getBean(PlaywrightDispatcherService.class);
         fileService = SpringContextHolder.getBean(FileService.class);
+        feishuNotifyService = SpringContextHolder.getBean(FeishuNotifyService.class);
     }
 
     public UiAiCaseResultDTO execute(CaseInfoDTO caseInfoDTO, String browser, List<UiAiCaseStepDO> stepList, Integer headlessMode) {
@@ -77,6 +81,17 @@ public class PlaywrightExecuteEngine {
 
             // 报告服务仍复用 UI 报告明细结构，这里转换为 UiCaseResultDTO（字段名 uiCaseStep）
             resultSenderService.sendResult(caseInfoDTO, TestTypeEnum.UI, JsonUtil.obj2Json(toReportResult(result)));
+            feishuNotifyService.notifyAfterCaseExecute(
+                    reportDTO,
+                    TestTypeEnum.UI,
+                    Boolean.TRUE.equals(result.getExecuteState()),
+                    result.getQuantity(),
+                    result.getPassQuantity(),
+                    result.getFailQuantity(),
+                    caseInfoDTO == null ? null : caseInfoDTO.getId(),
+                    result.getStartTime(),
+                    result.getEndTime(),
+                    result.getExpendTime());
 
             return result;
         } finally {

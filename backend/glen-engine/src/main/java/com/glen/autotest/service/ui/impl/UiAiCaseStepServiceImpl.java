@@ -9,6 +9,7 @@ import com.glen.autotest.req.ui.UiAiCaseStepDelReq;
 import com.glen.autotest.req.ui.UiAiCaseStepSaveReq;
 import com.glen.autotest.req.ui.UiAiCaseStepUpdateReq;
 import com.glen.autotest.service.ui.UiAiCaseStepService;
+import com.glen.autotest.util.PlaywrightLocatorAdapter;
 import com.glen.autotest.util.SpringBeanUtil;
 import org.springframework.stereotype.Service;
 
@@ -25,12 +26,14 @@ public class UiAiCaseStepServiceImpl implements UiAiCaseStepService {
     @Override
     public Integer save(UiAiCaseStepSaveReq req) {
         UiAiCaseStepDO uiAiCaseStepDO = SpringBeanUtil.copyProperties(req, UiAiCaseStepDO.class);
+        PlaywrightLocatorAdapter.normalizeStep(uiAiCaseStepDO);
         return uiAiCaseStepMapper.insert(uiAiCaseStepDO);
     }
 
     @Override
     public Integer update(UiAiCaseStepUpdateReq req) {
         UiAiCaseStepDO uiAiCaseStepDO = SpringBeanUtil.copyProperties(req, UiAiCaseStepDO.class);
+        PlaywrightLocatorAdapter.normalizeStep(uiAiCaseStepDO);
         LambdaQueryWrapper<UiAiCaseStepDO> queryWrapper = new LambdaQueryWrapper<>(UiAiCaseStepDO.class);
         queryWrapper.eq(UiAiCaseStepDO::getId, uiAiCaseStepDO.getId()).eq(UiAiCaseStepDO::getProjectId, req.getProjectId());
         return uiAiCaseStepMapper.update(uiAiCaseStepDO, queryWrapper);

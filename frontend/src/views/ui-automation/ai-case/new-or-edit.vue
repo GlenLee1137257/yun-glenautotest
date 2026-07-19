@@ -1,10 +1,24 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue'
-import { Button, Cascader, Form, Input, InputNumber, Select, Switch, message } from 'ant-design-vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import {
+  Button,
+  Cascader,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Switch,
+  Table,
+  message,
+} from 'ant-design-vue'
 import type { CascaderProps } from 'ant-design-vue/es/vc-cascader'
 import type { ColumnsType } from 'ant-design-vue/es/table'
+import type { AfterFetchContext } from '@vueuse/core'
 import type { AiGenerateConfirmPayload, AiStep } from '~/components/AiGenerateDialog.vue'
 import AiGenerateDialog from '~/components/AiGenerateDialog.vue'
+import type { IBasic } from '~/types/apis/basic'
+import type { IUIPwElement } from '~/types/apis/ui-pw-element'
 import {
   PLAYWRIGHT_BROWSER_OPTIONS,
   PLAYWRIGHT_LOCATION_OPTIONS,
@@ -14,6 +28,7 @@ import {
   defaultWithIUIAiCaseStep,
   defaultWithIUIAiConstantSelectOptions,
 } from '~/types/apis/ui-ai-case'
+import { normalizeStepLocators } from '~/utils/playwright-locator'
 
 const PLACEHOLDER_NAMES = new Set(['', '默认名称'])
 const PLACEHOLDER_DESCRIPTIONS = new Set(['', '无描述'])
@@ -22,6 +37,14 @@ const aiDialogVisible = ref(false)
 const stepsComponentRef = ref<any>(null)
 const currentSelectedOptions = ref<string[]>([])
 const globalConfigStore = useGlobalConfigStore()
+
+// 元素库选择
+const elementSelectModalVisible = ref(false)
+const currentLocationField = ref<'locationExpress' | 'targetLocationExpress' | ''>('')
+const currentEditingStep = ref<Record<string, any> | null>(null)
+const elementList = ref<IUIPwElement[]>([])
+const elementModules = ref<any[]>([])
+const elementModuleId = ref<number>(-1)
 
 const operationTypeMap = computed(() => {
   const map: Record<string, string> = {}
@@ -55,8 +78,90 @@ const currentSelectedFields = computed(() => {
   return PLAYWRIGHT_OPERATION_FIELDS[op] || []
 })
 
+const fetchElementModulesUrl = computed(() =>
+  handleParams('/engine-service/api/v1/ui_pw_element_module/list', {
+    projectId: globalConfigStore.config.projectId,
+  }),
+)
+
+const { execute: fetchElementModules } = useCustomFetch<any[]>(fetchElementModulesUrl, {
+  immediate: false,
+  afterFetch(ctx: AfterFetchContext<IBasic<any[]>>) {
+    if (ctx.data && ctx.data.code === 0) {
+      elementModules.value = ctx.data.data || []
+      if (elementModules.value.length > 0 && elementModuleId.value === -1) {
+        elementModuleId.value = elementModules.value[0].id
+        fetchElementList()
+      }
+    }
+    return ctx
+  },
+})
+
+const fetchElementListUrl = computed(() =>
+  handleParams('/engine-service/api/v1/ui_pw_element_module/find', {
+    projectId: globalConfigStore.config.projectId,
+    moduleId: elementModuleId.value,
+  }),
+)
+
+const { execute: fetchElementList, isFetching: loadingElementList } = useCustomFetch<any>(
+  fetchElementListUrl,
+  {
+    immediate: false,
+    afterFetch(ctx: AfterFetchContext<IBasic<any>>) {
+      if (ctx.data && ctx.data.code === 0) {
+        elementList.value = ctx.data.data?.list || []
+      }
+      return ctx
+    },
+  },
+)
+
+const elementColumns: ColumnsType<IUIPwElement> = [
+  { title: '名称', dataIndex: 'name', key: 'name', width: 150 },
+  { title: '定位类型', dataIndex: 'locationType', key: 'locationType', width: 120 },
+  { title: '定位表达式', dataIndex: 'locationExpress', key: 'locationExpress', width: 200 },
+  { title: '描述', dataIndex: 'description', key: 'description' },
+  { title: '操作', key: 'operation', width: 100, align: 'center' },
+]
+
+watch(elementModuleId, (id) => {
+  if (id !== -1) fetchElementList()
+})
+
+function openElementSelectModal(
+  field: 'locationExpress' | 'targetLocationExpress',
+  step: Record<string, any>,
+) {
+  currentLocationField.value = field
+  currentEditingStep.value = step
+  elementSelectModalVisible.value = true
+  if (elementModules.value.length === 0) {
+    fetchElementModules()
+  } else {
+    fetchElementList()
+  }
+}
+
+function handleSelectElement(element: IUIPwElement) {
+  if (!currentEditingStep.value) return
+  // Playwright 元素库本身即为 Playwright 语义，无需再做 Selenium 转换
+  if (currentLocationField.value === 'locationExpress') {
+    currentEditingStep.value.locationType = element.locationType
+    currentEditingStep.value.locationExpress = element.locationExpress
+  } else if (currentLocationField.value === 'targetLocationExpress') {
+    currentEditingStep.value.targetLocationType = element.locationType
+    currentEditingStep.value.targetLocationExpress = element.locationExpress
+  }
+  elementSelectModalVisible.value = false
+  currentLocationField.value = ''
+  message.success(
+    `已从 Playwright 元素库选择「${element.name}」：${element.locationType} / ${element.locationExpress}`,
+  )
+}
+
 function applyAiCaseMeta(formModel: any, payload: Partial<AiGenerateConfirmPayload>, force = false) {
-  // AI 用例默认使用谷歌浏览器（Chromium）
   if (!formModel.browser) {
     formModel.browser = 'CHROMIUM'
   }
@@ -77,7 +182,7 @@ function applyAiCaseMeta(formModel: any, payload: Partial<AiGenerateConfirmPaylo
 function appendAiSteps(formModel: any, steps: AiStep[]) {
   const projectId = globalConfigStore.config.projectId
   steps.forEach((step: any, index: number) => {
-    formModel.stepList.push({
+    const row = normalizeStepLocators({
       ...defaultWithIUIAiCaseStep,
       num: formModel.stepList.length + 1,
       name: step.name || `步骤${index + 1}`,
@@ -94,13 +199,13 @@ function appendAiSteps(formModel: any, steps: AiStep[]) {
       isContinue: step.isContinue ?? true,
       projectId,
     })
+    formModel.stepList.push(row)
   })
 }
 
 function parseStoredAiPayload(raw: string): AiGenerateConfirmPayload | null {
   try {
     const parsed = JSON.parse(raw)
-    // 新格式对象
     if (parsed && Array.isArray(parsed.steps)) {
       return {
         steps: parsed.steps,
@@ -109,7 +214,6 @@ function parseStoredAiPayload(raw: string): AiGenerateConfirmPayload | null {
         prompt: parsed.prompt,
       }
     }
-    // 旧格式：纯步骤数组
     if (Array.isArray(parsed)) {
       return { steps: parsed }
     }
@@ -119,33 +223,65 @@ function parseStoredAiPayload(raw: string): AiGenerateConfirmPayload | null {
   return null
 }
 
-onMounted(() => {
+function resolveStepsFormModel(): any | null {
+  const comp = stepsComponentRef.value
+  if (!comp) return null
+  if (typeof comp.getFormModel === 'function') {
+    const model = comp.getFormModel()
+    if (model && Array.isArray(model.stepList)) return model
+  }
+  const exposed = comp.formModel
+  if (!exposed) return null
+  const model = exposed?.value !== undefined && !Array.isArray(exposed.stepList)
+    ? exposed.value
+    : exposed
+  if (!model || typeof model !== 'object') return null
+  if (!Array.isArray(model.stepList)) {
+    model.stepList = []
+  }
+  return Array.isArray(model.stepList) ? model : null
+}
+
+async function waitForStepsFormModel(retries = 20, intervalMs = 100): Promise<any | null> {
+  for (let i = 0; i < retries; i++) {
+    await nextTick()
+    const model = resolveStepsFormModel()
+    if (model) return model
+    await new Promise((r) => setTimeout(r, intervalMs))
+  }
+  return null
+}
+
+onMounted(async () => {
   const caseJson =
     sessionStorage.getItem('ai_generated_playwright_case')
     || sessionStorage.getItem('ai_generated_playwright_steps')
   if (!caseJson) return
-  setTimeout(() => {
-    const payload = parseStoredAiPayload(caseJson)
+
+  const payload = parseStoredAiPayload(caseJson)
+  if (!payload?.steps?.length) {
     sessionStorage.removeItem('ai_generated_playwright_case')
     sessionStorage.removeItem('ai_generated_playwright_steps')
-    if (!payload?.steps?.length) return
+    return
+  }
 
-    const formModel = stepsComponentRef.value?.formModel
-    if (!formModel || !Array.isArray(formModel.stepList)) {
-      message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
-      return
-    }
-    applyAiCaseMeta(formModel, payload, true)
-    appendAiSteps(formModel, payload.steps)
-    message.success(`已填充 ${payload.steps.length} 个 AI 步骤`)
-  }, 500)
+  const formModel = await waitForStepsFormModel()
+  sessionStorage.removeItem('ai_generated_playwright_case')
+  sessionStorage.removeItem('ai_generated_playwright_steps')
+  if (!formModel) {
+    message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
+    return
+  }
+  applyAiCaseMeta(formModel, payload, true)
+  appendAiSteps(formModel, payload.steps)
+  message.success(`已填充 ${payload.steps.length} 个 AI 步骤`)
 })
 
-function handleAiGenerate(payload: AiGenerateConfirmPayload) {
+async function handleAiGenerate(payload: AiGenerateConfirmPayload) {
   const steps = payload?.steps
   if (!steps || steps.length === 0) return
-  const formModel = stepsComponentRef.value?.formModel
-  if (!formModel || !Array.isArray(formModel.stepList)) {
+  const formModel = await waitForStepsFormModel(10, 50)
+  if (!formModel) {
     message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
     return
   }
@@ -170,6 +306,10 @@ function initOperationType(type: string | undefined) {
     found.value as string,
     found.children!.find((child) => child.value === type)!.value as string,
   ]
+}
+
+function isLocationExpressField(field: string) {
+  return field === 'locationExpress' || field === 'targetLocationExpress'
 }
 
 const columns: ColumnsType<any> = [
@@ -203,7 +343,7 @@ const columns: ColumnsType<any> = [
     <NewOrEditSteps
       ref="stepsComponentRef"
       info="ui"
-      localized-name="AI 用例"
+      localized-name="Playwright 用例"
       base-api-name="ui_ai_case"
       :columns="columns"
       :default-with-step-item="defaultWithIUIAiCaseStep"
@@ -293,6 +433,19 @@ const columns: ColumnsType<any> = [
               :options="PLAYWRIGHT_LOCATION_OPTIONS"
               allow-clear
             />
+            <div v-else-if="isLocationExpressField(item.field)" style="display: flex; gap: 8px">
+              <Input
+                v-model:value="selectedStep[item.field]"
+                :placeholder="`请输入${item.name}，或从元素库选择`"
+                style="flex: 1"
+              />
+              <Button
+                type="dashed"
+                @click="openElementSelectModal(item.field as 'locationExpress' | 'targetLocationExpress', selectedStep)"
+              >
+                从元素库选择
+              </Button>
+            </div>
             <Input
               v-else
               v-model:value="selectedStep[item.field]"
@@ -325,6 +478,50 @@ const columns: ColumnsType<any> = [
         </Form>
       </template>
     </NewOrEditSteps>
+
+    <Modal
+      v-model:open="elementSelectModalVisible"
+      title="从 Playwright 元素库选择"
+      width="800px"
+      :footer="null"
+    >
+      <div class="mb-4 p-3 bg-blue-50 rounded text-sm text-gray-700">
+        <p class="mb-1">• 数据来自「UI自动化 → Playwright → 元素库管理」</p>
+        <p class="mb-1">• 定位类型为 Playwright 语义（CSS_SELECTOR / XPATH / TEXT / TEST_ID），无需转换</p>
+        <p>• 与 Selenium 元素库完全独立，互不影响</p>
+      </div>
+
+      <div class="mb-4">
+        <span class="mr-2">选择模块：</span>
+        <Select
+          v-model:value="elementModuleId"
+          style="width: 220px"
+          placeholder="请选择元素模块"
+        >
+          <Select.Option
+            v-for="module in elementModules"
+            :key="module.id"
+            :value="module.id"
+          >
+            {{ module.name }}
+          </Select.Option>
+        </Select>
+      </div>
+
+      <Table
+        :columns="elementColumns"
+        :data-source="elementList"
+        :loading="loadingElementList"
+        :pagination="{ pageSize: 10 }"
+        row-key="id"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'operation'">
+            <Button type="link" @click="handleSelectElement(record)">选择</Button>
+          </template>
+        </template>
+      </Table>
+    </Modal>
 
     <AiGenerateDialog
       v-model:visible="aiDialogVisible"

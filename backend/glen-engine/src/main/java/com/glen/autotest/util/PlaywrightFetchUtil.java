@@ -77,24 +77,31 @@ public class PlaywrightFetchUtil {
     }
 
     /**
-     * 根据定位类型+表达式获取元素定位器
+     * 根据定位类型+表达式获取元素定位器。
+     * 支持 Playwright 原生类型，以及元素库中的 Selenium By 类型（自动转换）。
      */
     public static Locator locate(String locationType, String locationExpress) {
         Page page = PlaywrightPageContext.get();
         if (page == null) {
             throw new BizException(BizCodeEnum.UI_ELEMENT_NOT_EXIST);
         }
+        PlaywrightLocatorAdapter.LocatorSpec spec = PlaywrightLocatorAdapter.toPlaywright(locationType, locationExpress);
         PlaywrightLocatorEnum locatorEnum;
         try {
-            locatorEnum = PlaywrightLocatorEnum.valueOf(locationType);
+            locatorEnum = PlaywrightLocatorEnum.valueOf(spec.locationType());
         } catch (Exception e) {
+            log.error("不支持的定位类型: raw={}, converted={}", locationType, spec.locationType());
             throw new BizException(BizCodeEnum.UI_ELEMENT_NOT_EXIST);
         }
+        String express = spec.locationExpress();
         return switch (locatorEnum) {
-            case CSS_SELECTOR -> page.locator(locationExpress);
-            case XPATH -> page.locator("xpath=" + locationExpress);
-            case TEXT -> page.getByText(locationExpress);
-            case TEST_ID -> page.getByTestId(locationExpress);
+            case CSS_SELECTOR -> page.locator(express);
+            case XPATH -> {
+                String xpath = express.startsWith("xpath=") ? express : "xpath=" + express;
+                yield page.locator(xpath);
+            }
+            case TEXT -> page.getByText(express);
+            case TEST_ID -> page.getByTestId(express);
         };
     }
 }

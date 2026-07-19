@@ -9,6 +9,7 @@ import com.glen.autotest.mapper.UiCaseStepMapper;
 import com.glen.autotest.mapper.UiElementMapper;
 import com.glen.autotest.model.UiCaseStepDO;
 import com.glen.autotest.model.UiElementDO;
+import com.glen.autotest.service.common.FeishuNotifyService;
 import com.glen.autotest.service.common.FileService;
 import com.glen.autotest.service.common.ResultSenderService;
 import com.glen.autotest.service.ui.SeleniumDispatcherService;
@@ -47,11 +48,14 @@ public class UiExecuteEngine {
 
     private FileService fileService;
 
+    private FeishuNotifyService feishuNotifyService;
+
     public UiExecuteEngine(ReportDTO reportDTO){
         this.reportDTO = reportDTO;
         resultSenderService = SpringContextHolder.getBean(ResultSenderService.class);
         seleniumDispatcherService = SpringContextHolder.getBean(SeleniumDispatcherService.class);
         fileService = SpringContextHolder.getBean(FileService.class);
+        feishuNotifyService = SpringContextHolder.getBean(FeishuNotifyService.class);
     }
 
     /**
@@ -93,6 +97,17 @@ public class UiExecuteEngine {
 
             //发送测试报告
             resultSenderService.sendResult(caseInfoDTO, TestTypeEnum.UI, JsonUtil.obj2Json(result));
+            feishuNotifyService.notifyAfterCaseExecute(
+                    reportDTO,
+                    TestTypeEnum.UI,
+                    Boolean.TRUE.equals(result.getExecuteState()),
+                    result.getQuantity(),
+                    result.getPassQuantity(),
+                    result.getFailQuantity(),
+                    caseInfoDTO == null ? null : caseInfoDTO.getId(),
+                    result.getStartTime(),
+                    result.getEndTime(),
+                    result.getExpendTime());
 
             return result;
         }finally {

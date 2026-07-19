@@ -92,8 +92,7 @@ function appendAiSteps(formModel: any, steps: AiStep[]) {
 onMounted(() => {
   const stepsJson = sessionStorage.getItem('ai_generated_steps')
   if (!stepsJson) return
-  // 延迟确保子组件完全初始化
-  setTimeout(() => {
+  void (async () => {
     let steps: AiStep[] = []
     try {
       steps = JSON.parse(stepsJson)
@@ -102,24 +101,49 @@ onMounted(() => {
       sessionStorage.removeItem('ai_generated_steps')
       return
     }
-    // defineExpose 出去的 ref 在父组件访问时已被 Vue 自动解包，
-    // 这里 formModel 就是普通对象，不能再多写一层 .value
-    const formModel = stepsComponentRef.value?.formModel
-    if (!formModel || !Array.isArray(formModel.stepList)) {
+    const formModel = await waitForStepsFormModel()
+    sessionStorage.removeItem('ai_generated_steps')
+    if (!formModel) {
       message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
       return
     }
     appendAiSteps(formModel, steps)
     message.success(`已填充 ${steps.length} 个 AI 步骤`)
-    sessionStorage.removeItem('ai_generated_steps')
-  }, 500)
+  })()
 })
 
-function handleAiGenerate(payload: AiGenerateConfirmPayload | AiStep[]) {
+function resolveStepsFormModel(): any | null {
+  const comp = stepsComponentRef.value as any
+  if (!comp) return null
+  if (typeof comp.getFormModel === 'function') {
+    const model = comp.getFormModel()
+    if (model && Array.isArray(model.stepList)) return model
+  }
+  const exposed = comp.formModel
+  if (!exposed) return null
+  const model = exposed?.value !== undefined && !Array.isArray(exposed.stepList)
+    ? exposed.value
+    : exposed
+  if (!model || typeof model !== 'object') return null
+  if (!Array.isArray(model.stepList)) model.stepList = []
+  return Array.isArray(model.stepList) ? model : null
+}
+
+async function waitForStepsFormModel(retries = 20, intervalMs = 100): Promise<any | null> {
+  for (let i = 0; i < retries; i++) {
+    await nextTick()
+    const model = resolveStepsFormModel()
+    if (model) return model
+    await new Promise((r) => setTimeout(r, intervalMs))
+  }
+  return null
+}
+
+async function handleAiGenerate(payload: AiGenerateConfirmPayload | AiStep[]) {
   const steps = Array.isArray(payload) ? payload : payload?.steps
   if (!steps || steps.length === 0) return
-  const formModel = stepsComponentRef.value?.formModel
-  if (!formModel || !Array.isArray(formModel.stepList)) {
+  const formModel = await waitForStepsFormModel(10, 50)
+  if (!formModel) {
     message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
     return
   }

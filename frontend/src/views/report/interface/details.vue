@@ -61,8 +61,13 @@ async function reFetch() {
 onMounted(() => {
   if (route.query.id) {
     pageConfig.reportId = Number(route.query.id)
-    pageConfig.type = route.query.type as string
   }
+  // 飞书外链可能只有 id；缺 type 时默认 API，避免后端 valueOf 异常
+  const queryType = route.query.type
+  pageConfig.type =
+    typeof queryType === 'string' && queryType
+      ? queryType.toUpperCase()
+      : 'API'
   reFetch()
 })
 

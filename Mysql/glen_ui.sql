@@ -495,4 +495,41 @@ CREATE TABLE `ui_ai_case_step`  (
   INDEX `idx_case_num`(`case_id` ASC, `num` ASC) USING BTREE COMMENT '用例-序号组合索引'
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'AI用例管理-步骤表(Playwright引擎)' ROW_FORMAT = Dynamic;
 
+-- ----------------------------
+-- Table structure for ui_pw_element_module
+-- Playwright 元素库模块（与 Selenium ui_element_module 独立）
+-- ----------------------------
+DROP TABLE IF EXISTS `ui_pw_element_module`;
+CREATE TABLE `ui_pw_element_module`  (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `project_id` bigint NULL DEFAULT NULL COMMENT '所属项目ID',
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '模块名称',
+  `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '模块描述',
+  `gmt_create` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `gmt_modified` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_project_id`(`project_id` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'Playwright元素库-模块表' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Table structure for ui_pw_element
+-- Playwright 元素库（定位语义为 CSS_SELECTOR/XPATH/TEXT/TEST_ID，与 Selenium ui_element 独立）
+-- ----------------------------
+DROP TABLE IF EXISTS `ui_pw_element`;
+CREATE TABLE `ui_pw_element`  (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `project_id` bigint NULL DEFAULT NULL COMMENT '所属项目ID',
+  `module_id` bigint UNSIGNED NULL DEFAULT NULL COMMENT '所属模块ID',
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '元素名称',
+  `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '元素描述',
+  `location_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '定位类型 [CSS_SELECTOR XPATH TEXT TEST_ID]',
+  `location_express` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '定位表达式',
+  `element_wait` bigint UNSIGNED NULL DEFAULT 0 COMMENT '可选等待毫秒(预留)',
+  `gmt_create` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `gmt_modified` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_project_id`(`project_id` ASC) USING BTREE,
+  INDEX `idx_module_id`(`module_id` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'Playwright元素库-元素表' ROW_FORMAT = Dynamic;
+
 SET FOREIGN_KEY_CHECKS = 1;

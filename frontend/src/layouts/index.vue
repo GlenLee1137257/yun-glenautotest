@@ -138,19 +138,38 @@ const items = reactive<ItemType[]>([
     label: 'UI自动化',
     children: [
       {
-        key: '/ui-automation/elements',
-        title: '元素库管理',
-        label: '元素库管理',
+        key: 'ui-automation-selenium',
+        title: 'Selenium',
+        label: 'Selenium',
+        children: [
+          {
+            key: '/ui-automation/elements',
+            title: '元素库管理',
+            label: '元素库管理',
+          },
+          {
+            key: '/ui-automation/case',
+            title: '用例管理',
+            label: '用例管理',
+          },
+        ],
       },
       {
-        key: '/ui-automation/case',
-        title: '用例管理',
-        label: '用例管理',
-      },
-      {
-        key: '/ui-automation/ai-case',
-        title: 'AI用例管理',
-        label: 'AI用例管理',
+        key: 'ui-automation-playwright',
+        title: 'Playwright',
+        label: 'Playwright',
+        children: [
+          {
+            key: '/ui-automation/pw-elements',
+            title: '元素库管理',
+            label: '元素库管理',
+          },
+          {
+            key: '/ui-automation/ai-case',
+            title: '用例管理',
+            label: '用例管理',
+          },
+        ],
       },
     ],
   },
@@ -188,6 +207,11 @@ const items = reactive<ItemType[]>([
         title: '性能测试',
         label: '性能测试',
       },
+      {
+        key: '/report/notify',
+        title: '消息通知',
+        label: '消息通知',
+      },
     ],
   },
   {
@@ -212,17 +236,32 @@ function handleMenuClick(info: MenuInfo) {
 watch(
   () => route,
   () => {
-    if (route.fullPath !== '/') {
-      openKeys.value = [route.fullPath.split('/')[1]]
-    }
     if (route.fullPath === '/') {
+      openKeys.value = []
       selectedKeys.value = ['/']
       breadcrumb.value = [['首页', '/']]
-    } else {
-      const arr = route.fullPath.split('/')
-      selectedKeys.value = [`/${arr[1]}/${arr[2]?.replace(/\?.+/, '')}`]
-      breadcrumb.value = getMetaTitleFromRoute(arr)
+      return
     }
+
+    const arr = route.fullPath.split('/')
+    const top = arr[1]
+    const second = arr[2]?.replace(/\?.+/, '') || ''
+    const leaf = `/${top}/${second}`
+    selectedKeys.value = [leaf]
+
+    // UI自动化三级菜单：同时展开顶层与 Selenium/Playwright 分组
+    if (top === 'ui-automation') {
+      const group =
+        second === 'elements' || second === 'case'
+          ? 'ui-automation-selenium'
+          : second === 'pw-elements' || second === 'ai-case'
+            ? 'ui-automation-playwright'
+            : ''
+      openKeys.value = group ? ['ui-automation', group] : ['ui-automation']
+    } else {
+      openKeys.value = [top]
+    }
+    breadcrumb.value = getMetaTitleFromRoute(arr)
   },
   {
     deep: true,

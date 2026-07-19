@@ -7,6 +7,7 @@ import com.glen.autotest.exception.BizException;
 import com.glen.autotest.model.UiAiCaseStepDO;
 import com.glen.autotest.service.ui.PlaywrightDispatcherService;
 import com.glen.autotest.util.PlaywrightFetchUtil;
+import com.glen.autotest.util.PlaywrightLocatorAdapter;
 import com.glen.autotest.util.PlaywrightPageContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -35,6 +36,9 @@ public class PlaywrightDispatcherServiceImpl implements PlaywrightDispatcherServ
             log.error("不支持的Playwright操作类型：{}", step.getOperationType());
             throw new BizException(BizCodeEnum.UI_OPERATION_UNSUPPORTED);
         }
+
+        // 执行前将元素库/Selenium 定位转换为 Playwright 语义（locate 内也会再转一次）
+        PlaywrightLocatorAdapter.normalizeStep(step);
 
         switch (operationTypeEnum) {
             case PAGE_GOTO -> page.navigate(step.getValue());

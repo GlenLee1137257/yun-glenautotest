@@ -23,6 +23,7 @@ import com.glen.autotest.req.ui.UiAiCaseUpdateReq;
 import com.glen.autotest.service.ui.UiAiCaseService;
 import com.glen.autotest.service.ui.core.PlaywrightExecuteEngine;
 import com.glen.autotest.util.JsonData;
+import com.glen.autotest.util.PlaywrightLocatorAdapter;
 import com.glen.autotest.util.SpringBeanUtil;
 import org.springframework.stereotype.Service;
 
@@ -80,6 +81,7 @@ public class UiAiCaseServiceImpl implements UiAiCaseService {
             req.getList().forEach(stepSaveReq -> {
                 UiAiCaseStepDO uiAiCaseStepDO = SpringBeanUtil.copyProperties(stepSaveReq, UiAiCaseStepDO.class);
                 uiAiCaseStepDO.setCaseId(uiAiCaseDO.getId());
+                PlaywrightLocatorAdapter.normalizeStep(uiAiCaseStepDO);
                 uiAiCaseStepMapper.insert(uiAiCaseStepDO);
             });
         }
