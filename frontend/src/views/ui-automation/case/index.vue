@@ -1,8 +1,7 @@
 <script lang="ts" setup>
-import { Button, message } from 'ant-design-vue'
+import { Button } from 'ant-design-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table/Table'
-import { ref } from 'vue'
-import AiGenerateDialog, { type AiGenerateConfirmPayload } from '~/components/AiGenerateDialog.vue'
+import { reactive, ref } from 'vue'
 
 const columns = reactive<ColumnsType<any>>([
   { title: 'ID', dataIndex: 'id', key: 'id', width: 70, align: 'center' },
@@ -26,19 +25,6 @@ const columns = reactive<ColumnsType<any>>([
 
 const visibleModel = ref(false)
 const executeId = ref<number>(-1)
-const aiDialogVisible = ref(false)
-
-const router = useRouter()
-const route = useRoute()
-
-function handleAiConfirm(payload: AiGenerateConfirmPayload) {
-  const steps = payload?.steps
-  if (!steps || steps.length === 0) return
-  // 存到 sessionStorage，在 new-or-edit 页面读取
-  sessionStorage.setItem('ai_generated_steps', JSON.stringify(steps))
-  aiDialogVisible.value = false
-  router.push(`${route.fullPath}/new-or-edit`)
-}
 
 const executeModalColumnsBefore: ColumnsType<any> = [
   { key: 'name', title: '接口名称', dataIndex: 'name', align: 'center', width: 90 },
@@ -55,17 +41,12 @@ function handleExecute(id: number) {
 </script>
 
 <template>
-  <TableModal 
-    base-name="ui_case" 
-    localized-name="UI 用例" 
+  <TableModal
+    base-name="ui_case"
+    localized-name="UI 用例"
     :columns="columns"
     :enable-batch-execution="true"
   >
-    <template #extra-actions>
-      <Button type="dashed" style="margin-left: 8px" @click="aiDialogVisible = true">
-        🤖 AI 生成
-      </Button>
-    </template>
     <template #operation="{ record }">
       <Button type="link" size="small" @click="handleExecute(record.id)">执行</Button>
     </template>
@@ -76,10 +57,5 @@ function handleExecute(id: number) {
     v-model:visible-model="visibleModel"
     :expand-columns-before="executeModalColumnsBefore"
     base-name="ui"
-  />
-
-  <AiGenerateDialog
-    v-model:visible="aiDialogVisible"
-    @confirm="handleAiConfirm"
   />
 </template>

@@ -17,6 +17,7 @@ import type { ColumnsType } from 'ant-design-vue/es/table'
 import type { AfterFetchContext } from '@vueuse/core'
 import type { AiGenerateConfirmPayload, AiStep } from '~/components/AiGenerateDialog.vue'
 import AiGenerateDialog from '~/components/AiGenerateDialog.vue'
+import CodegenImportDialog from '~/components/CodegenImportDialog.vue'
 import type { IBasic } from '~/types/apis/basic'
 import type { IUIPwElement } from '~/types/apis/ui-pw-element'
 import {
@@ -34,6 +35,8 @@ const PLACEHOLDER_NAMES = new Set(['', '默认名称'])
 const PLACEHOLDER_DESCRIPTIONS = new Set(['', '无描述'])
 
 const aiDialogVisible = ref(false)
+const codegenDialogVisible = ref(false)
+const aiDialogInitialPrompt = ref('')
 const stepsComponentRef = ref<any>(null)
 const currentSelectedOptions = ref<string[]>([])
 const globalConfigStore = useGlobalConfigStore()
@@ -174,8 +177,16 @@ function applyAiCaseMeta(formModel: any, payload: Partial<AiGenerateConfirmPaylo
   ) {
     formModel.description = payload.caseDescription
   }
-  if (payload.prompt && (force || !String(formModel.prompt || '').trim())) {
-    formModel.prompt = payload.prompt
+
+  const nextPrompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : ''
+  if (!nextPrompt) return
+
+  const currentPrompt = String(formModel.prompt || '').trim()
+  // Playwright AI 确认默认为覆盖；追加仅在显式 importMode=append 时（当前 UI 已不用）
+  if (force || payload.importMode === 'replace' || !currentPrompt) {
+    formModel.prompt = nextPrompt
+  } else if (payload.importMode === 'append') {
+    formModel.prompt = `${currentPrompt}\n\n---\n[追加] ${nextPrompt}`
   }
 }
 
@@ -277,6 +288,12 @@ onMounted(async () => {
   message.success(`已填充 ${payload.steps.length} 个 AI 步骤`)
 })
 
+async function openAiDialog() {
+  const formModel = await waitForStepsFormModel(5, 50)
+  aiDialogInitialPrompt.value = String(formModel?.prompt || '').trim()
+  aiDialogVisible.value = true
+}
+
 async function handleAiGenerate(payload: AiGenerateConfirmPayload) {
   const steps = payload?.steps
   if (!steps || steps.length === 0) return
@@ -285,9 +302,30 @@ async function handleAiGenerate(payload: AiGenerateConfirmPayload) {
     message.error('AI 步骤填充失败：用例表单尚未初始化，请重试')
     return
   }
-  applyAiCaseMeta(formModel, payload, false)
+  // 确认即覆盖：更新 prompt，并替换全部步骤
+  applyAiCaseMeta(formModel, { ...payload, importMode: 'replace' }, false)
+  formModel.stepList = []
   appendAiSteps(formModel, steps)
-  message.success(`已添加 ${steps.length} 个 AI 生成步骤`)
+  message.success(`已用 AI 步骤覆盖并填入 ${steps.length} 个步骤`)
+}
+
+async function handleCodegenImport(payload: { steps: AiStep[]; mode: 'append' | 'replace' }) {
+  const steps = payload?.steps
+  if (!steps || steps.length === 0) return
+  const formModel = await waitForStepsFormModel(10, 50)
+  if (!formModel) {
+    message.error('导入失败：用例表单尚未初始化，请重试')
+    return
+  }
+  if (payload.mode === 'replace') {
+    formModel.stepList = []
+  }
+  appendAiSteps(formModel, steps)
+  message.success(
+    payload.mode === 'replace'
+      ? `已用录制脚本覆盖并填入 ${steps.length} 个步骤`
+      : `已追加 ${steps.length} 个录制步骤`,
+  )
 }
 
 function initOperationType(type: string | undefined) {
@@ -336,8 +374,9 @@ const columns: ColumnsType<any> = [
 
 <template>
   <div>
-    <div mb-3>
-      <Button type="dashed" @click="aiDialogVisible = true">AI 生成步骤</Button>
+    <div mb-3 style="display: flex; gap: 8px">
+      <Button type="dashed" @click="openAiDialog">🤖 AI生成</Button>
+      <Button type="dashed" @click="codegenDialogVisible = true">录制脚本</Button>
     </div>
 
     <NewOrEditSteps
@@ -371,15 +410,11 @@ const columns: ColumnsType<any> = [
           <FormItemModules v-model:module-id="formModel.moduleId" />
           <FormItemLevel v-model:level="formModel.level" label="用例等级" />
 
-          <Form.Item label="描述">
-            <Input.TextArea v-model:value="formModel.description" placeholder="请输入描述" />
-          </Form.Item>
-
-          <Form.Item label="AI原始描述" class="col-span-3">
+          <Form.Item label="描述" class="col-span-3">
             <Input.TextArea
-              v-model:value="formModel.prompt"
-              placeholder="可选：记录生成该用例时的自然语言描述"
-              :rows="2"
+              v-model:value="formModel.description"
+              placeholder="请输入描述"
+              :rows="3"
             />
           </Form.Item>
         </Form>
@@ -517,7 +552,13 @@ const columns: ColumnsType<any> = [
     <AiGenerateDialog
       v-model:visible="aiDialogVisible"
       mode="playwright"
+      :initial-prompt="aiDialogInitialPrompt"
       @confirm="handleAiGenerate"
+    />
+
+    <CodegenImportDialog
+      v-model:visible="codegenDialogVisible"
+      @confirm="handleCodegenImport"
     />
   </div>
 </template>

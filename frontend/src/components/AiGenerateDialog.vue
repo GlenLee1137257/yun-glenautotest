@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Button, Input, message, Modal, Spin, Table } from 'ant-design-vue'
 
 export interface AiStep {
@@ -24,6 +24,8 @@ export interface AiGenerateConfirmPayload {
   caseName?: string
   caseDescription?: string
   prompt?: string
+  /** Playwright：确认后覆盖现有步骤；Selenium 可不传 */
+  importMode?: 'append' | 'replace'
 }
 
 const props = withDefaults(
@@ -31,15 +33,18 @@ const props = withDefaults(
     visible: boolean
     /** selenium=旧UI用例；playwright=AI用例管理 */
     mode?: 'selenium' | 'playwright'
+    /** 用例已保存的 AI 原始描述，打开弹窗时预填 */
+    initialPrompt?: string
   }>(),
   {
     mode: 'selenium',
+    initialPrompt: '',
   },
 )
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
-  'confirm': [payload: AiGenerateConfirmPayload]
+  confirm: [payload: AiGenerateConfirmPayload]
 }>()
 
 const prompt = ref('')
@@ -48,9 +53,22 @@ const generatedSteps = ref<AiStep[]>([])
 const generatedCaseName = ref('')
 const generatedCaseDescription = ref('')
 
-const dialogTitle = computed(() =>
-  props.mode === 'playwright' ? 'AI 智能生成 UI 步骤（Playwright）' : 'AI 智能生成 UI 步骤',
+watch(
+  () => props.visible,
+  (open) => {
+    if (open) {
+      prompt.value = (props.initialPrompt || '').trim()
+      generatedSteps.value = []
+      generatedCaseName.value = ''
+      generatedCaseDescription.value = ''
+      loading.value = false
+    } else {
+      reset()
+    }
+  },
 )
+
+const dialogTitle = computed(() => 'AI 智能生成 UI 步骤')
 
 const columns = [
   { title: '#', dataIndex: 'num', width: 50, key: 'num' },
@@ -83,7 +101,6 @@ function parseGenerateResponse(mode: string, data: any, userPrompt: string) {
   const payload = data?.data
   const fallback = deriveMetaFromPrompt(userPrompt)
 
-  // Playwright 新格式：{ caseName, caseDescription, steps }；兼容旧格式纯数组
   if (mode === 'playwright') {
     let stepsRaw: unknown = []
     let caseName = fallback.caseName
@@ -106,7 +123,6 @@ function parseGenerateResponse(mode: string, data: any, userPrompt: string) {
     }
   }
 
-  // Selenium 仍返回步骤数组
   return {
     steps: normalizeSteps(Array.isArray(payload) ? payload : payload?.steps),
     caseName: '',
@@ -129,7 +145,6 @@ const generate = async () => {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     }
-    // 网关鉴权需要 satoken，原生 fetch 不会自动带上，需手动附加
     if (globalConfigStore.isLogin && globalConfigStore.loginToken) {
       headers.satoken = globalConfigStore.loginToken
     }
@@ -169,6 +184,8 @@ const handleConfirm = () => {
     caseName: generatedCaseName.value || undefined,
     caseDescription: generatedCaseDescription.value || undefined,
     prompt: prompt.value.trim() || undefined,
+    // Playwright：确认即用本次结果覆盖用例步骤与 prompt
+    importMode: props.mode === 'playwright' ? 'replace' : undefined,
   })
   reset()
   emit('update:visible', false)
@@ -195,11 +212,17 @@ const reset = () => {
     :footer="null"
     @cancel="handleCancel"
   >
+    <div
+      v-if="mode === 'playwright'"
+      style="margin-bottom: 8px; color: #8c8c8c; font-size: 12px; line-height: 1.5"
+    >
+      打开时预填上次保存的描述，可直接在原文上修改后生成；确认后将覆盖用例中的步骤与 AI 描述。
+    </div>
     <div style="display: flex; gap: 8px; margin-bottom: 16px">
       <Input.TextArea
         v-model:value="prompt"
         placeholder="请用自然语言描述测试步骤，例如：&#10;&#10;步骤：&#10;1. 打开登录页并输入用户名 admin 密码 admin23 点击登录&#10;2. 验证跳转到首页&#10;3. 点击商品列表，加购第一个商品&#10;4. 进入购物车，点击结算"
-        :rows="5"
+        :rows="16"
         style="flex: 1"
       />
     </div>
@@ -225,7 +248,7 @@ const reset = () => {
         :pagination="false"
         row-key="num"
         size="small"
-        :scroll="{ y: 300 }"
+        :scroll="{ y: 560 }"
       />
 
       <div v-if="generatedSteps.length > 0" style="margin-top: 16px; text-align: right">

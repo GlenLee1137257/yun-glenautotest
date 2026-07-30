@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { Button, message } from 'ant-design-vue'
+import { PlusOutlined } from '@ant-design/icons-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table/Table'
 import { reactive, ref } from 'vue'
-import AiGenerateDialog, { type AiGenerateConfirmPayload } from '~/components/AiGenerateDialog.vue'
 
 const columns = reactive<ColumnsType<any>>([
   { title: 'ID', dataIndex: 'id', key: 'id', width: 70, align: 'center' },
@@ -26,33 +26,16 @@ const columns = reactive<ColumnsType<any>>([
 
 const visibleModel = ref(false)
 const executeId = ref<number>(-1)
-const aiDialogVisible = ref(false)
 
 const router = useRouter()
 const route = useRoute()
 
-function handleAiConfirm(payload: AiGenerateConfirmPayload) {
-  const steps = payload?.steps
-  if (!steps || steps.length === 0) return
-
+function goManualCreate() {
   const temporaryStore = useTemporaryStore()
   if (!temporaryStore.selectedModuleId || temporaryStore.selectedModuleId === -1) {
-    message.warning('当前项目还没有 AI 用例模块，请先点击模块区域「+」创建模块后再填充')
+    message.warning('请先点击模块区域「+」创建模块后再新建用例')
     return
   }
-
-  sessionStorage.setItem(
-    'ai_generated_playwright_case',
-    JSON.stringify({
-      steps,
-      caseName: payload.caseName || '',
-      caseDescription: payload.caseDescription || '',
-      prompt: payload.prompt || '',
-    }),
-  )
-  // 兼容旧 key，避免残留干扰
-  sessionStorage.removeItem('ai_generated_playwright_steps')
-  aiDialogVisible.value = false
   router.push(`${route.fullPath}/new-or-edit`)
 }
 
@@ -72,7 +55,6 @@ function handleExecute(id: number) {
 </script>
 
 <template>
-  <!-- 列表放前面，执行弹窗放后面，避免同级层叠时背景操作列盖住弹窗 -->
   <TableModal
     base-name="ui_ai_case"
     localized-name="Playwright 用例"
@@ -81,8 +63,9 @@ function handleExecute(id: number) {
     :show-add-button="false"
   >
     <template #extra-actions>
-      <Button type="primary" @click="aiDialogVisible = true">
-        AI 生成
+      <Button type="primary" @click="goManualCreate">
+        <template #icon><PlusOutlined /></template>
+        新增UI 用例
       </Button>
     </template>
     <template #operation="{ record }">
@@ -95,11 +78,5 @@ function handleExecute(id: number) {
     v-model:visible-model="visibleModel"
     :expand-columns-before="executeModalColumnsBefore"
     base-name="ui_ai"
-  />
-
-  <AiGenerateDialog
-    v-model:visible="aiDialogVisible"
-    mode="playwright"
-    @confirm="handleAiConfirm"
   />
 </template>

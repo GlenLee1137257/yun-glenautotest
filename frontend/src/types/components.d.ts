@@ -10,6 +10,7 @@ declare module 'vue' {
     AiGenerateDialog: typeof import('./../components/AiGenerateDialog.vue')['default']
     ApiCaseStep: typeof import('./../components/NewOrEdit/ApiCaseStep.vue')['default']
     AssertionComparisonTable: typeof import('./../components/Report/AssertionComparisonTable.vue')['default']
+    CodegenImportDialog: typeof import('./../components/CodegenImportDialog.vue')['default']
     EditableTable: typeof import('./../components/Table/EditableTable.vue')['default']
     ExecuteModal: typeof import('./../components/Execute/ExecuteModal.vue')['default']
     ExecuteResult: typeof import('./../components/Execute/ExecuteResult.vue')['default']
