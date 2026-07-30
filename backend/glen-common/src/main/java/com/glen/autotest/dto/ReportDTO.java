@@ -38,6 +38,8 @@ public class ReportDTO{
 
     private String summary;
 
+    private String videoUrl;
+
     private Long startTime;
 
     private Long endTime;

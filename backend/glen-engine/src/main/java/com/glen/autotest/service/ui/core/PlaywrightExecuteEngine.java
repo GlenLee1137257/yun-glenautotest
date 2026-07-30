@@ -27,6 +27,8 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -57,12 +59,15 @@ public class PlaywrightExecuteEngine {
         feishuNotifyService = SpringContextHolder.getBean(FeishuNotifyService.class);
     }
 
-    public UiAiCaseResultDTO execute(CaseInfoDTO caseInfoDTO, String browser, List<UiAiCaseStepDO> stepList, Integer headlessMode) {
-        Page page = PlaywrightFetchUtil.launchPage(browser, headlessMode);
+    public UiAiCaseResultDTO execute(CaseInfoDTO caseInfoDTO, String browser, List<UiAiCaseStepDO> stepList) {
+        // 固定无头：云端靠录屏回放，不再依赖有界面窗口
+        PlaywrightFetchUtil.launchPage(browser, 1, true);
+        UiAiCaseResultDTO result = null;
+        Path videoDir = PlaywrightPageContext.getVideoDir();
         try {
             int quantity = stepList.size();
             long startTime = System.currentTimeMillis();
-            UiAiCaseResultDTO result = doExecute(new ArrayList<>(stepList));
+            result = doExecute(new ArrayList<>(stepList));
             long endTime = System.currentTimeMillis();
 
             result.setReportId(reportDTO.getId());
@@ -78,8 +83,24 @@ public class PlaywrightExecuteEngine {
             result.setPassQuantity(passQuantity);
             result.setFailQuantity(quantity - passQuantity);
             result.setExecuteState(Objects.equals(result.getQuantity(), result.getPassQuantity()));
+        } finally {
+            try {
+                Path videoPath = PlaywrightPageContext.closeAndGetVideoPath();
+                if (result != null && videoPath != null && Files.exists(videoPath)) {
+                    String videoUrl = uploadVideo(videoPath);
+                    result.setVideoUrl(videoUrl);
+                    log.info("Playwright 录屏已上传: {}", videoUrl);
+                }
+            } catch (Exception e) {
+                log.warn("关闭 Playwright / 上传录屏失败: {}", e.getMessage());
+            } finally {
+                PlaywrightPageContext.cleanupVideoDir(videoDir);
+                PlaywrightPageContext.remove();
+            }
+        }
 
-            // 报告服务仍复用 UI 报告明细结构，这里转换为 UiCaseResultDTO（字段名 uiCaseStep）
+        if (result != null) {
+            // 录屏上传后再回写报告，保证报告详情可播视频
             resultSenderService.sendResult(caseInfoDTO, TestTypeEnum.UI, JsonUtil.obj2Json(toReportResult(result)));
             feishuNotifyService.notifyAfterCaseExecute(
                     reportDTO,
@@ -92,11 +113,26 @@ public class PlaywrightExecuteEngine {
                     result.getStartTime(),
                     result.getEndTime(),
                     result.getExpendTime());
+        }
+        return result;
+    }
 
-            return result;
-        } finally {
-            PlaywrightPageContext.close();
-            PlaywrightPageContext.remove();
+    private String uploadVideo(Path videoPath) {
+        try {
+            byte[] bytes = Files.readAllBytes(videoPath);
+            String name = videoPath.getFileName() != null ? videoPath.getFileName().toString() : "playwright-record.webm";
+            if (!name.endsWith(".webm") && !name.endsWith(".mp4")) {
+                name = name + ".webm";
+            }
+            MockMultipartFile multipartFile = new MockMultipartFile(
+                    "file",
+                    name,
+                    "video/webm",
+                    bytes);
+            return fileService.uploadSync(multipartFile);
+        } catch (Exception e) {
+            log.error("上传 Playwright 录屏失败", e);
+            return null;
         }
     }
 
@@ -120,7 +156,7 @@ public class PlaywrightExecuteEngine {
                 long endTime = System.currentTimeMillis();
 
                 if (Boolean.TRUE.equals(step.getIsScreenshot())) {
-                    resultItem.setScreenshotUrl(getScreenshot());
+                    resultItem.setScreenshotUrl(getScreenshotForReport());
                 }
 
                 resultItem.setAssertionState(operationResult.getOperationState());
@@ -140,14 +176,16 @@ public class PlaywrightExecuteEngine {
                 resultItem.setExceptionMsg(sw.toString());
 
                 if (Boolean.TRUE.equals(step.getIsScreenshot())) {
-                    resultItem.setScreenshotUrl(getScreenshot());
+                    try {
+                        resultItem.setScreenshotUrl(getScreenshotForReport());
+                    } catch (Exception ignored) {
+                    }
                 }
                 if (!Boolean.TRUE.equals(step.getIsContinue())) {
                     shouldBreak = true;
                 }
             }
 
-            // 步骤执行后强制等待：便于有头模式肉眼观察，满额睡眠（与 WAIT_TIMEOUT 语义一致）
             applyForceWait(step);
 
             if (shouldBreak) {
@@ -173,7 +211,7 @@ public class PlaywrightExecuteEngine {
         }
     }
 
-    private String getScreenshot() {
+    private String getScreenshotForReport() {
         Page page = PlaywrightPageContext.get();
         try {
             byte[] bytes = page.screenshot();
@@ -198,6 +236,7 @@ public class PlaywrightExecuteEngine {
         target.setQuantity(source.getQuantity());
         target.setPassQuantity(source.getPassQuantity());
         target.setFailQuantity(source.getFailQuantity());
+        target.setVideoUrl(source.getVideoUrl());
         List<UiCaseResultItemDTO> items = new ArrayList<>();
         if (source.getList() != null) {
             for (UiAiCaseResultItemDTO item : source.getList()) {

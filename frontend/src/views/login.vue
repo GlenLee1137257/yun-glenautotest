@@ -188,9 +188,16 @@ const floatingTechs = [
       </div>
     </div>
     
-    <!-- 底部版权 -->
+    <!-- 底部版权 + 备案 -->
     <div class="footer">
       <span>Copyright © 2026 Glen云测平台</span>
+      <span class="footer-sep">·</span>
+      <a
+        class="beian-link"
+        href="https://beian.miit.gov.cn/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >备案许可证: 粤ICP备2026105374号</a>
     </div>
   </div>
 </template>
@@ -446,21 +453,21 @@ const floatingTechs = [
 .custom-input {
   height: 48px;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.4) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #ffffff !important;
   transition: all 0.3s ease;
 }
 
 .custom-input:hover {
-  background: rgba(15, 23, 42, 0.5) !important;
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .custom-input:focus,
 :deep(.ant-input-affix-wrapper-focused) {
-  background: rgba(15, 23, 42, 0.6) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
   border-color: #60a5fa;
   box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
 }
@@ -471,19 +478,19 @@ const floatingTechs = [
 
 :deep(.ant-input-affix-wrapper-lg) {
   padding: 10px 16px;
-  background: rgba(15, 23, 42, 0.4) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
   border-radius: 12px !important;
 }
 
 :deep(.ant-input-affix-wrapper-lg:hover) {
-  background: rgba(15, 23, 42, 0.5) !important;
-  border-color: rgba(255, 255, 255, 0.25) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
 }
 
 :deep(.ant-input-affix-wrapper-lg.ant-input-affix-wrapper-focused) {
-  background: rgba(15, 23, 42, 0.6) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
   border-color: #60a5fa !important;
   box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2) !important;
 }
@@ -513,11 +520,31 @@ const floatingTechs = [
   background: transparent !important;
   color: #ffffff !important;
   border: none !important;
+  box-shadow: none !important;
 }
 
 :deep(.ant-input:focus) {
   border: none !important;
   box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* 覆盖浏览器自动填充白底，保持半透明玻璃感（避免再变成实心黑） */
+:deep(.ant-input-affix-wrapper input:-webkit-autofill),
+:deep(.ant-input-affix-wrapper input:-webkit-autofill:hover),
+:deep(.ant-input-affix-wrapper input:-webkit-autofill:focus),
+:deep(.ant-input-affix-wrapper input:-webkit-autofill:active),
+:deep(input.ant-input:-webkit-autofill),
+:deep(input.ant-input:-webkit-autofill:hover),
+:deep(input.ant-input:-webkit-autofill:focus),
+:deep(input.ant-input:-webkit-autofill:active) {
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  transition: background-color 99999s ease-in-out 0s !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(30, 58, 138, 0.35) inset !important;
+  box-shadow: 0 0 0 1000px rgba(30, 58, 138, 0.35) inset !important;
 }
 
 .form-actions {
@@ -634,8 +661,28 @@ const floatingTechs = [
   font-size: 11px;
   font-weight: 500;
   text-align: center;
-  padding-bottom: 20px;
+  padding: 0 16px 20px;
   margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  line-height: 1.6;
+}
+
+.footer-sep {
+  opacity: 0.5;
+}
+
+.beian-link {
+  color: rgba(255, 255, 255, 0.4);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.beian-link:hover {
+  color: rgba(255, 255, 255, 0.75);
 }
 
 @keyframes fadeInUp {

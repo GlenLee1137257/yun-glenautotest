@@ -66,6 +66,13 @@ public class FileServiceImpl implements FileService {
     }
 
     @Override
+    public String uploadSync(MultipartFile file) {
+        String filename = CustomFileUtil.getFilename(file.getOriginalFilename());
+        upload(file, filename);
+        return minIoConfig.getEndpoint() + "/" + minIoConfig.getBucketName() + "/" + filename;
+    }
+
+    @Override
     public String getTempAccessFileUrl(String remoteFilePath) {
         try {
             if (remoteFilePath == null || remoteFilePath.isEmpty()) {
@@ -195,6 +202,97 @@ public class FileServiceImpl implements FileService {
         }
     }
 
+    private String extractObjectName(String remoteFilePath) {
+        if (remoteFilePath == null || remoteFilePath.isEmpty()) {
+            throw new RuntimeException("文件路径为空");
+        }
+        String filename = remoteFilePath.contains("/")
+                ? remoteFilePath.substring(remoteFilePath.lastIndexOf("/") + 1)
+                : remoteFilePath;
+        if (filename.contains("?")) {
+            filename = filename.substring(0, filename.indexOf("?"));
+        }
+        if (filename.isEmpty()) {
+            throw new RuntimeException("无法从路径中提取文件名");
+        }
+        return filename;
+    }
+
+    @Override
+    public void writeObjectToResponse(String remoteFilePath, jakarta.servlet.http.HttpServletRequest request,
+                                      jakarta.servlet.http.HttpServletResponse response) {
+        String filename = extractObjectName(remoteFilePath);
+        try {
+            StatObjectResponse stat = minioClient.statObject(
+                    StatObjectArgs.builder()
+                            .bucket(minIoConfig.getBucketName())
+                            .object(filename)
+                            .build()
+            );
+            long fileSize = stat.size();
+            String contentType = stat.contentType();
+            if (contentType == null || contentType.isBlank() || "application/octet-stream".equals(contentType)) {
+                if (filename.endsWith(".webm")) {
+                    contentType = "video/webm";
+                } else if (filename.endsWith(".mp4")) {
+                    contentType = "video/mp4";
+                } else if (filename.endsWith(".png")) {
+                    contentType = "image/png";
+                } else if (filename.endsWith(".jpg") || filename.endsWith(".jpeg")) {
+                    contentType = "image/jpeg";
+                } else {
+                    contentType = "application/octet-stream";
+                }
+            }
+
+            String rangeHeader = request.getHeader("Range");
+            long start = 0;
+            long end = fileSize - 1;
+            boolean partial = false;
+            if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+                partial = true;
+                String[] parts = rangeHeader.substring(6).split("-", 2);
+                if (!parts[0].isEmpty()) {
+                    start = Long.parseLong(parts[0]);
+                }
+                if (parts.length > 1 && !parts[1].isEmpty()) {
+                    end = Long.parseLong(parts[1]);
+                }
+                if (end >= fileSize) {
+                    end = fileSize - 1;
+                }
+            }
+            long contentLength = end - start + 1;
+
+            response.setHeader("Accept-Ranges", "bytes");
+            response.setHeader("Content-Type", contentType);
+            response.setHeader("Content-Length", String.valueOf(contentLength));
+            response.setHeader("Cache-Control", "private, max-age=3600");
+            if (partial) {
+                response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_PARTIAL_CONTENT);
+                response.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + fileSize);
+            } else {
+                response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_OK);
+            }
+
+            try (InputStream inputStream = minioClient.getObject(
+                    io.minio.GetObjectArgs.builder()
+                            .bucket(minIoConfig.getBucketName())
+                            .object(filename)
+                            .offset(start)
+                            .length(contentLength)
+                            .build());
+                 java.io.OutputStream out = response.getOutputStream()) {
+                inputStream.transferTo(out);
+                out.flush();
+            }
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("流式输出 MinIO 文件失败: path={}, err={}", remoteFilePath, e.getMessage(), e);
+            throw new RuntimeException("文件读取失败: " + e.getMessage(), e);
+        }
+    }
 
     /**
      * 文件上传方法
@@ -213,7 +311,8 @@ public class FileServiceImpl implements FileService {
                         .contentType(file.getContentType()).build();
                 minioClient.putObject(putObjectArgs);
             } catch (Exception e) {
-                throw new RuntimeException("文件上传失败");
+                log.error("文件上传失败: filename={}, err={}", filename, e.getMessage(), e);
+                throw new RuntimeException("文件上传失败: " + e.getMessage(), e);
             }
         }
     }

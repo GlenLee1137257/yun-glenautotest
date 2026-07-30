@@ -32,7 +32,7 @@ public class SaTokenConfig {
                     SaRouter.match("/**", r -> StpUtil.checkLogin());
                     // 权限认证 -- 不同模块, 校验不同权限
                     //任何权限都可以
-                    SaRouter.match("/*/api/v1/*/list","/*/api/v1/*/find","/*/api/v1/*/page","/*/api/v1/*/get_temp_url","/*/api/v1/*/findLoginAccountRole","/*/api/v1/*/export")
+                    SaRouter.match("/*/api/v1/*/list","/*/api/v1/*/find","/*/api/v1/*/page","/*/api/v1/*/get_temp_url","/*/api/v1/*/stream","/*/api/v1/*/findLoginAccountRole","/*/api/v1/*/export")
                             .check(r -> {
                                 StpUtil.checkPermissionOr( PermissionEnum.PROJECT_READ_WRITE.name(), PermissionEnum.PROJECT_AUTH.name(), PermissionEnum.PROJECT_READ_ONLY.name());
                             });

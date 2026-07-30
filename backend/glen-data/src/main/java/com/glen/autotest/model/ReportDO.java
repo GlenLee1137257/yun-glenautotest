@@ -51,6 +51,10 @@ public class ReportDO implements Serializable {
     @TableField("summary")
     private String summary;
 
+    @Schema(description = "UI执行录屏地址")
+    @TableField("video_url")
+    private String videoUrl;
+
     @Schema(description = "开始时间")
     @TableField("start_time")
     private Long startTime;

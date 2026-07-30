@@ -131,6 +131,9 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-admin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-glen123456}
+      # 公网访问控制台时必须指向公网 IP，否则易出现 invalid login
+      MINIO_SERVER_URL: http://101.96.221.243:9000
+      MINIO_BROWSER_REDIRECT_URL: http://101.96.221.243:9001
     command: server /data --console-address ":9001"
     volumes:
       - minio-data:/data

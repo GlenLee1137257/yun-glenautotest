@@ -26,5 +26,8 @@ public class UiAiCaseResultDTO {
 
     private Integer failQuantity;
 
+    /** Playwright 录屏文件地址（MinIO），供执行弹窗回放 */
+    private String videoUrl;
+
     private List<UiAiCaseResultItemDTO> list;
 }

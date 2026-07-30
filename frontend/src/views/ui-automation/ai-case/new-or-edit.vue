@@ -368,15 +368,6 @@ const columns: ColumnsType<any> = [
             </Select>
           </Form.Item>
 
-          <Form.Item label="显示浏览器窗口">
-            <Switch
-              :checked="formModel.headlessMode === 0"
-              checked-children="显示"
-              un-checked-children="隐藏"
-              @change="(checked: boolean) => (formModel.headlessMode = checked ? 0 : 1)"
-            />
-          </Form.Item>
-
           <FormItemModules v-model:module-id="formModel.moduleId" />
           <FormItemLevel v-model:level="formModel.level" label="用例等级" />
 

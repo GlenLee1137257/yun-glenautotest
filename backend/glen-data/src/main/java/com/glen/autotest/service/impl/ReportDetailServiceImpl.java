@@ -104,27 +104,46 @@ public class ReportDetailServiceImpl implements ReportDetailService {
     @Override
     public void handleUiReportDetail(String reportContent) {
         UiCaseResultDTO uiCaseResultDTO = JsonUtil.json2Obj(reportContent, UiCaseResultDTO.class);
+        if (uiCaseResultDTO == null || uiCaseResultDTO.getReportId() == null) {
+            log.error("UI报告明细内容非法: {}", reportContent);
+            return;
+        }
         ReportDO reportDO = reportMapper.selectById(uiCaseResultDTO.getReportId());
-        reportDO.setExecuteState(ReportStateEnum.EXECUTE_SUCCESS.name());
+        if (reportDO == null) {
+            log.error("UI报告不存在: reportId={}", uiCaseResultDTO.getReportId());
+            return;
+        }
+        boolean success = Boolean.TRUE.equals(uiCaseResultDTO.getExecuteState());
+        reportDO.setExecuteState(success
+                ? ReportStateEnum.EXECUTE_SUCCESS.name()
+                : ReportStateEnum.EXECUTE_FAIL.name());
         reportDO.setEndTime(uiCaseResultDTO.getEndTime());
         reportDO.setExpandTime(uiCaseResultDTO.getExpendTime());
-        reportDO.setQuantity(Long.valueOf(uiCaseResultDTO.getQuantity()));
-        reportDO.setFailQuantity(Long.valueOf(uiCaseResultDTO.getFailQuantity()));
+        reportDO.setQuantity(uiCaseResultDTO.getQuantity() == null ? 0L : Long.valueOf(uiCaseResultDTO.getQuantity()));
+        reportDO.setFailQuantity(uiCaseResultDTO.getFailQuantity() == null ? 0L : Long.valueOf(uiCaseResultDTO.getFailQuantity()));
         reportDO.setPassQuantity(reportDO.getQuantity() - reportDO.getFailQuantity());
+        if (uiCaseResultDTO.getVideoUrl() != null && !uiCaseResultDTO.getVideoUrl().isBlank()) {
+            reportDO.setVideoUrl(uiCaseResultDTO.getVideoUrl());
+        }
 
         reportMapper.updateById(reportDO);
 
         //处理报告明细
         List<UiCaseResultItemDTO> stepList = uiCaseResultDTO.getList();
-        stepList.forEach(item->{
+        if (stepList == null || stepList.isEmpty()) {
+            return;
+        }
+        stepList.forEach(item -> {
             ReportDetailUiDO reportDetailUiDO = SpringBeanUtil.copyProperties(item, ReportDetailUiDO.class);
             UiCaseStepDTO uiCaseStep = item.getUiCaseStep();
-            SpringBeanUtil.copyProperties(uiCaseStep, reportDetailUiDO);
+            if (uiCaseStep != null) {
+                SpringBeanUtil.copyProperties(uiCaseStep, reportDetailUiDO);
+            }
+            // DTO 字段为 expendTime，表字段为 expand_time
+            reportDetailUiDO.setExpandTime(item.getExpendTime());
             reportDetailUiDO.setId(null);
             reportDetailUiMapper.insert(reportDetailUiDO);
         });
-
-
     }
 
     @Override

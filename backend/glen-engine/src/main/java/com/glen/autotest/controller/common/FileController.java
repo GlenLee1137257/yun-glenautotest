@@ -45,5 +45,14 @@ public class FileController {
         return JsonData.buildSuccess(tempAccessFileUrl);
     }
 
+    /**
+     * 浏览器可直接播放/预览的同源流（video/img src），避免 MinIO localhost 临时链在用户浏览器不可达
+     */
+    @GetMapping("/stream")
+    public void stream(@RequestParam("fileUrl") String fileUrl,
+                       jakarta.servlet.http.HttpServletRequest request,
+                       jakarta.servlet.http.HttpServletResponse response) {
+        fileService.writeObjectToResponse(fileUrl, request, response);
+    }
 
 }

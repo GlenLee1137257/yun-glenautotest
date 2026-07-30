@@ -31,5 +31,7 @@ public class UiCaseResultDTO {
 
     private Integer failQuantity;
 
+    private String videoUrl;
+
     private List<UiCaseResultItemDTO> list;
 }

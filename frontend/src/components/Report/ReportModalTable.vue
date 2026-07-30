@@ -216,7 +216,11 @@ function handleOpenDetail(record: IReport) {
 }
 
 function handleSummary(record: IReport) {
-  return Object.entries(JSON.parse(record.summary))
+  try {
+    return Object.entries(JSON.parse(record.summary))
+  } catch {
+    return [['摘要', record.summary]] as [string, string][]
+  }
 }
 
 async function handleDelete(record: IReport) {

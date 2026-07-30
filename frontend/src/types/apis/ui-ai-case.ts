@@ -8,7 +8,7 @@ export const defaultWithIUIAiCase: IUIAiCase = {
   name: '',
   level: 'p0',
   description: '',
-  headlessMode: 0,
+  headlessMode: 1, // Playwright 固定无头，依赖录屏回放
   prompt: '',
   createAccountId: 0,
   updateAccountId: 0,

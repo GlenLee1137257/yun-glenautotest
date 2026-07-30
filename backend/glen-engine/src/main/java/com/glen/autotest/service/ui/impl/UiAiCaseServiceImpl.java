@@ -117,7 +117,7 @@ public class UiAiCaseServiceImpl implements UiAiCaseService {
             caseInfoDTO.setName(uiAiCaseDO.getName());
 
             PlaywrightExecuteEngine playwrightExecuteEngine = new PlaywrightExecuteEngine(reportDTO);
-            UiAiCaseResultDTO uiAiCaseResultDTO = playwrightExecuteEngine.execute(caseInfoDTO, uiAiCaseDO.getBrowser(), stepList, uiAiCaseDO.getHeadlessMode());
+            UiAiCaseResultDTO uiAiCaseResultDTO = playwrightExecuteEngine.execute(caseInfoDTO, uiAiCaseDO.getBrowser(), stepList);
 
             return JsonData.buildSuccess(uiAiCaseResultDTO);
         } else {

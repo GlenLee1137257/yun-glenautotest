@@ -12,6 +12,7 @@ export interface IReport {
   passQuantity: number
   failQuantity: number
   summary: string
+  videoUrl?: string
   gmtCreate: Date
   gmtModified: Date
 }
