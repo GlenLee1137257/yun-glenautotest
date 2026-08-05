@@ -29,6 +29,21 @@ public class AccountDTO implements Serializable {
 
     private String username;
 
+    /**
+     * 登录账号唯一标识，来自 social_account.identifier
+     */
+    private String identifier;
+
+    /**
+     * 登录类型：phone,mail 等，来自 social_account.identity_type
+     */
+    private String identityType;
+
+    /**
+     * 账号（与 identifier 同义，兼容前端「账号」列）
+     */
+    private String account;
+
     private Boolean isDisabled;
 
     private Date gmtCreate;

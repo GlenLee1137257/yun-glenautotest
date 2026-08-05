@@ -154,6 +154,10 @@ export const routerMetas: Record<string, RouteMeta> = {
             title: '定时计划',
             path: '/test-plan/time-plan',
           },
+          'ci-trigger': {
+            title: 'CI 触发',
+            path: '/test-plan/ci-trigger',
+          },
         },
       },
     },

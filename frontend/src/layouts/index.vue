@@ -6,12 +6,15 @@ import {
   Button,
   Dropdown,
   Divider,
+  Form,
+  Input,
   type ItemType,
   Layout,
   LayoutContent,
   LayoutHeader,
   LayoutSider,
   Menu,
+  Modal,
   Tag,
   Tooltip,
   message,
@@ -47,10 +50,97 @@ const selectedKeys = ref<string[]>([])
 const breadcrumb = ref<[string, string][]>([])
 const [collapsed, toggleCollapsed] = useToggle()
 
+const profileOpen = ref(false)
+const settingsOpen = ref(false)
+const passwordSubmitting = ref(false)
+const passwordForm = reactive({
+  oldCredential: '',
+  newCredential: '',
+  confirmCredential: '',
+})
+
+const identityTypeLabel = computed(() => {
+  const type = permissionStore.userInfo.identityType
+  if (type === 'phone') return '手机号'
+  if (type === 'mail') return '邮箱/用户名'
+  if (type) return type
+  return '登录账号'
+})
+
+const userAccountText = computed(() => {
+  const { userInfo } = permissionStore
+  return (
+    userInfo.identifier ||
+    userInfo.phone ||
+    userInfo.mail ||
+    '暂无账号信息'
+  )
+})
+
+function openProfile() {
+  profileOpen.value = true
+}
+
+function openSettings() {
+  passwordForm.oldCredential = ''
+  passwordForm.newCredential = ''
+  passwordForm.confirmCredential = ''
+  settingsOpen.value = true
+}
+
+function handleUserMenuClick(info: MenuInfo) {
+  const key = info.key?.toString()
+  if (key === 'profile') {
+    openProfile()
+  } else if (key === 'settings') {
+    openSettings()
+  } else if (key === 'logout') {
+    logout()
+  }
+}
+
+const { post: postUpdatePassword } = useCustomFetch(
+  '/account-service/api/v1/account/updatePassword',
+  {
+    immediate: false,
+    afterFetch(ctx: AfterFetchContext<IBasic<any>>) {
+      if (ctx.data && ctx.data.code === 0) {
+        message.success('密码修改成功')
+        settingsOpen.value = false
+      }
+      return ctx
+    },
+  },
+)
+
+async function submitPassword() {
+  if (!passwordForm.oldCredential || !passwordForm.newCredential) {
+    message.warning('请填写旧密码和新密码')
+    return
+  }
+  if (passwordForm.newCredential.length < 6) {
+    message.warning('新密码至少 6 位')
+    return
+  }
+  if (passwordForm.newCredential !== passwordForm.confirmCredential) {
+    message.warning('两次输入的新密码不一致')
+    return
+  }
+  passwordSubmitting.value = true
+  try {
+    await postUpdatePassword({
+      oldCredential: passwordForm.oldCredential,
+      newCredential: passwordForm.newCredential,
+    }).execute()
+  } finally {
+    passwordSubmitting.value = false
+  }
+}
+
 // 获取用户信息
 const userDisplayName = computed(() => {
   const { userInfo } = permissionStore
-  return userInfo.username || userInfo.phone || userInfo.mail || '用户'
+  return userInfo.username || userInfo.identifier || userInfo.phone || userInfo.mail || '用户'
 })
 
 // 获取用户名首字母（用于头像）
@@ -225,6 +315,11 @@ const items = reactive<ItemType[]>([
         title: '定时计划',
         label: '定时计划',
       },
+      {
+        key: '/test-plan/ci-trigger',
+        title: 'CI 触发',
+        label: 'CI 触发',
+      },
     ],
   },
 ])
@@ -269,40 +364,35 @@ watch(
   },
 )
 
+function clearAuthState() {
+  globalConfigStore.setLoginToken('')
+  globalConfigStore.config.projectId = 1
+  globalConfigStore.config.projectDatas = []
+  globalConfigStore.config.projectListDataProxy = []
+  permissionStore.userInfo = {
+    username: '',
+    identifier: '',
+    identityType: '',
+    phone: '',
+    mail: '',
+  }
+  permissionStore.roles = { roleList: [] }
+  localStorage.clear()
+}
+
 //退出登录
 const { get } = useCustomFetch(`/account-service/api/v1/account/logout`, {
   immediate: false,
   afterFetch(ctx: AfterFetchContext<IBasic<any>>) {
     if (ctx.data && ctx.data.code === 0) {
       message.success('退出成功')
-      // 清除 Pinia 中的数据
-      globalConfigStore.setLoginToken('')
-      // 重置为默认值而不是 null，避免接口请求时出现 projectId=null 的情况
-      globalConfigStore.config.projectId = 1  // 使用默认值 1 而不是 null
-      globalConfigStore.config.projectDatas = []
-      globalConfigStore.config.projectListDataProxy = []
-      // 清空用户信息和角色信息
-      permissionStore.userInfo = { username: '', phone: '', mail: '' }
-      permissionStore.roles = { roleList: [] }
-      // 清除 localStorage 中的数据
-      localStorage.clear()
-      // 清除权限数据
-      permissionStore.roles = '' as any
-      // 跳转到登录页
-      router.push('/login')
+      // 先清本地登录态（拦截残留请求），再跳转登录页
+      clearAuthState()
+      router.replace('/login')
     } else if (ctx.data && ctx.data.code === 500) {
-      // 处理 token 失效情况，例如跳转到登录页
       message.error('登录已失效，请重新登录')
-      // 清除 Pinia 中的数据
-      globalConfigStore.setLoginToken('')
-      globalConfigStore.config.projectId = null as any
-      globalConfigStore.config.projectDatas = null as any
-      globalConfigStore.config.projectListDataProxy = null as any
-      // 清除 localStorage 中的数据
-      localStorage.clear()
-      // 清除权限数据
-      permissionStore.roles = '' as any
-      router.push('/login') // 假设登录页路由为 '/login'
+      clearAuthState()
+      router.replace('/login')
     } else {
       message.error('退出失败')
     }
@@ -422,7 +512,7 @@ const logout = async () => {
             </div>
             
             <template #overlay>
-              <Menu class="user-dropdown-menu">
+              <Menu class="user-dropdown-menu" @click="handleUserMenuClick">
                 <!-- 用户信息展示 -->
                 <div class="dropdown-user-info">
                   <Avatar 
@@ -438,7 +528,7 @@ const logout = async () => {
                   <div class="dropdown-user-details">
                     <div class="dropdown-user-name">{{ userDisplayName }}</div>
                     <div class="dropdown-user-account">
-                      {{ permissionStore.userInfo.phone || permissionStore.userInfo.mail || '暂无账号信息' }}
+                      {{ userAccountText }}
                     </div>
                   </div>
                 </div>
@@ -471,7 +561,7 @@ const logout = async () => {
                   <SettingOutlined />
                   <span style="margin-left: 8px">账号设置</span>
                 </Menu.Item>
-                <Menu.Item key="logout" @click="logout" danger>
+                <Menu.Item key="logout" danger>
                   <LogoutOutlined />
                   <span style="margin-left: 8px">退出登录</span>
                 </Menu.Item>
@@ -486,6 +576,74 @@ const logout = async () => {
         <slot />
       </LayoutContent>
     </Layout>
+
+    <Modal
+      v-model:open="profileOpen"
+      title="个人信息"
+      :footer="null"
+      width="420px"
+    >
+      <div class="profile-modal-body">
+        <div class="profile-row">
+          <span class="profile-label">用户名</span>
+          <span class="profile-value">{{ userDisplayName }}</span>
+        </div>
+        <div class="profile-row">
+          <span class="profile-label">{{ identityTypeLabel }}</span>
+          <span class="profile-value">{{ userAccountText }}</span>
+        </div>
+        <div class="profile-row">
+          <span class="profile-label">角色</span>
+          <span class="profile-value">
+            <Tag
+              v-for="role in userRoles"
+              :key="role.id"
+              :color="role.name === '超级管理员' ? 'red' : role.name === '项目管理员' ? 'blue' : 'green'"
+              style="margin: 0 4px 4px 0"
+            >
+              {{ role.name }}
+            </Tag>
+            <span v-if="userRoles.length === 0" style="color: #999">暂无角色</span>
+          </span>
+        </div>
+      </div>
+    </Modal>
+
+    <Modal
+      v-model:open="settingsOpen"
+      title="账号设置"
+      ok-text="保存"
+      cancel-text="取消"
+      :confirm-loading="passwordSubmitting"
+      @ok="submitPassword"
+    >
+      <Form layout="vertical" style="margin-top: 8px">
+        <Form.Item label="登录账号">
+          <Input :value="userAccountText" disabled />
+        </Form.Item>
+        <Form.Item label="旧密码" required>
+          <Input.Password
+            v-model:value="passwordForm.oldCredential"
+            placeholder="请输入旧密码"
+            autocomplete="current-password"
+          />
+        </Form.Item>
+        <Form.Item label="新密码" required>
+          <Input.Password
+            v-model:value="passwordForm.newCredential"
+            placeholder="请输入新密码（至少6位）"
+            autocomplete="new-password"
+          />
+        </Form.Item>
+        <Form.Item label="确认新密码" required>
+          <Input.Password
+            v-model:value="passwordForm.confirmCredential"
+            placeholder="请再次输入新密码"
+            autocomplete="new-password"
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
   </Layout>
 </template>
 
@@ -795,5 +953,37 @@ const logout = async () => {
 
 :deep(.user-dropdown-menu .ant-menu-item-danger .anticon) {
   color: #ff4d4f;
+}
+
+.profile-modal-body {
+  padding: 8px 0 4px;
+}
+
+.profile-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.profile-row:last-child {
+  border-bottom: none;
+}
+
+.profile-label {
+  width: 88px;
+  flex-shrink: 0;
+  color: #999;
+  font-size: 13px;
+  line-height: 22px;
+}
+
+.profile-value {
+  flex: 1;
+  color: #333;
+  font-size: 14px;
+  line-height: 22px;
+  word-break: break-all;
 }
 </style>

@@ -14,7 +14,7 @@ import lombok.Data;
 public class AccountUpdateReq {
     private Long id;
     /**
-     * 账号的状态
+     * 是否禁用：true 禁用，false 启用
      */
-    private Boolean enabled;
+    private Boolean isDisabled;
 }

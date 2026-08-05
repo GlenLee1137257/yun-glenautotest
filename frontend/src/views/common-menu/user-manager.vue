@@ -263,8 +263,8 @@ const tableValue: ColumnsType = [
   },
   {
     title: '账号',
-    dataIndex: 'account',
-    key: 'account',
+    dataIndex: 'identifier',
+    key: 'identifier',
     align: 'center',
   },
   {
@@ -327,7 +327,7 @@ const tableValue: ColumnsType = [
           @click="
             handleEnabled({
               id: record.id,
-              enabled: !record.isDisabled,
+              isDisabled: !record.isDisabled,
             }).execute()
           "
           >{{ record.isDisabled ? '激活' : '禁用' }}</Button

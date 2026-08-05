@@ -9,9 +9,11 @@ import com.glen.autotest.dto.RoleDTO;
 import com.glen.autotest.mapper.AccountRoleMapper;
 import com.glen.autotest.mapper.RoleMapper;
 import com.glen.autotest.mapper.RolePermissionMapper;
+import com.glen.autotest.mapper.SocialAccountMapper;
 import com.glen.autotest.model.AccountRoleDO;
 import com.glen.autotest.model.RoleDO;
 import com.glen.autotest.model.RolePermissionDO;
+import com.glen.autotest.model.SocialAccountDO;
 import com.glen.autotest.service.RoleService;
 import com.glen.autotest.util.SpringBeanUtil;
 import org.springframework.stereotype.Service;
@@ -38,6 +40,9 @@ public class RoleServiceImpl implements RoleService {
 
     @Resource
     private AccountRoleMapper accountRoleMapper;
+
+    @Resource
+    private SocialAccountMapper socialAccountMapper;
 
 
     @Override
@@ -114,6 +119,23 @@ public class RoleServiceImpl implements RoleService {
     @Override
     public AccountDTO getAccountWithRoleByAccountId(Long accountId) {
         AccountDTO accountDTO = roleMapper.findAccountWithRoleAndPermission(accountId);
+        if (accountDTO != null) {
+            fillSocialIdentifier(accountDTO, accountId);
+        }
         return accountDTO;
+    }
+
+    /**
+     * 填充 social_account.identifier / identityType
+     */
+    private void fillSocialIdentifier(AccountDTO accountDTO, Long accountId) {
+        LambdaQueryWrapper<SocialAccountDO> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(SocialAccountDO::getAccountId, accountId).last("limit 1");
+        SocialAccountDO socialAccountDO = socialAccountMapper.selectOne(queryWrapper);
+        if (socialAccountDO != null) {
+            accountDTO.setIdentifier(socialAccountDO.getIdentifier());
+            accountDTO.setAccount(socialAccountDO.getIdentifier());
+            accountDTO.setIdentityType(socialAccountDO.getIdentityType());
+        }
     }
 }

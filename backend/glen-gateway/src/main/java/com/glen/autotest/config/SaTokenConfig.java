@@ -25,7 +25,9 @@ public class SaTokenConfig {
                         "/account-service/api/v1/account/login",
                         "/account-service/api/v1/account/register",
                         "/*/actuator/prometheus",
-                        "/actuator/prometheus"
+                        "/actuator/prometheus",
+                        // CI Webhook 使用 X-CI-Token 鉴权，不走 satoken 登录
+                        "/engine-service/api/v1/ci/**"
                 )
                 // 鉴权方法：每次访问进入
                 .setAuth(obj -> {

@@ -15,4 +15,10 @@ public interface AccountService {
     int register(AccountRegisterReq req);
 
     AccountDTO login(AccountLoginReq req);
+
+    /**
+     * 当前登录用户修改密码
+     * @return 更新行数；-1 旧密码错误；-2 账号无登录凭证
+     */
+    int updatePassword(Long accountId, AccountUpdatePasswordReq req);
 }

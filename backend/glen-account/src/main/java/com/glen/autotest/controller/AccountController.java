@@ -70,6 +70,9 @@ public class AccountController {
     @PostMapping("register")
     public JsonData register(@RequestBody AccountRegisterReq req) {
         int rows = accountService.register(req);
+        if (rows <= 0) {
+            return JsonData.buildError("注册失败");
+        }
         return JsonData.buildSuccess(rows);
     }
 
@@ -89,7 +92,7 @@ public class AccountController {
             SaTokenInfo tokenInfo = StpUtil.getTokenInfo();
             return JsonData.buildSuccess(tokenInfo);
         } else {
-            return JsonData.buildError("登录失败");
+            return JsonData.buildError("账号或密码错误");
         }
     }
 
@@ -113,6 +116,25 @@ public class AccountController {
         Long accountId = Long.parseLong(StpUtil.getLoginId().toString());
         AccountDTO accountDTO = roleService.getAccountWithRoleByAccountId(accountId);
         return JsonData.buildSuccess(accountDTO);
+    }
+
+    /**
+     * 当前登录用户修改密码
+     */
+    @PostMapping("updatePassword")
+    public JsonData updatePassword(@RequestBody AccountUpdatePasswordReq req) {
+        Long accountId = Long.parseLong(StpUtil.getLoginId().toString());
+        int rows = accountService.updatePassword(accountId, req);
+        if (rows == -1) {
+            return JsonData.buildError("旧密码不正确");
+        }
+        if (rows == -2) {
+            return JsonData.buildError("未找到登录账号信息");
+        }
+        if (rows <= 0) {
+            return JsonData.buildError("修改密码失败，请检查参数");
+        }
+        return JsonData.buildSuccess(rows);
     }
 
 

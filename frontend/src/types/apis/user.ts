@@ -1,9 +1,11 @@
 export interface IUser {
     id: number,
     account: string,
+    identifier: string,
     username: string,
-    state: boolean,
-    registerTime: string,
+    isDisabled: boolean,
+    gmtCreate: string,
+    gmtModified: string,
 }
 
 export interface IPermissionList {

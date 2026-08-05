@@ -18,6 +18,8 @@ import {
   TeamOutlined,
   CodeOutlined,
   ReloadOutlined,
+  BookOutlined,
+  ApiOutlined,
 } from '@ant-design/icons-vue'
 import type { AfterFetchContext } from '@vueuse/core'
 import type { IBasic } from '~/types/apis/basic'
@@ -565,31 +567,25 @@ onUnmounted(() => {
       <Col :xs="24" :lg="10">
         <Card title="📚 帮助文档" :bordered="false" class="features-card">
           <div class="features-list">
-            <div class="feature-item" @click="openHelpDoc('https://gitee.com/li-guanbiao/yun-glenautotest/wikis/%E4%BA%91%E6%B5%8B%E5%B8%AE%E5%8A%A9%E6%96%87%E6%A1%A3/%E6%8E%A5%E5%8F%A3%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B8%AE%E5%8A%A9%E6%96%87%E6%A1%A3')">
+            <div class="feature-item" @click="openHelpDoc('https://gitee.com/li-guanbiao/yun-glenautotest/wikis/Glen%E8%87%AA%E5%8A%A8%E5%8C%96%E4%BA%91%E6%B5%8B%E5%B9%B3%E5%8F%B0%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C')">
               <div class="feature-icon" style="background: #e6f7ff; color: #1890ff">
-                <UsbOutlined />
+                <BookOutlined />
               </div>
               <div class="feature-content">
-                <h4>接口自动化</h4>
-                <p>查看接口自动化测试帮助文档</p>
+                <h4>Glen自动化云测平台使用手册</h4>
+                <p>查看平台完整使用手册</p>
               </div>
             </div>
-            <div class="feature-item" @click="openHelpDoc('https://gitee.com/li-guanbiao/yun-glenautotest/wikis/%E4%BA%91%E6%B5%8B%E5%B8%AE%E5%8A%A9%E6%96%87%E6%A1%A3/UI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B8%AE%E5%8A%A9%E6%96%87%E6%A1%A3')">
+            <div
+              class="feature-item"
+              @click="openHelpDoc('https://gitee.com/li-guanbiao/yun-glenautotest/wikis/CI%E8%A7%A6%E5%8F%91%E8%AF%B4%E6%98%8E')"
+            >
               <div class="feature-icon" style="background: #f6ffed; color: #52c41a">
-                <AppstoreOutlined />
+                <ApiOutlined />
               </div>
               <div class="feature-content">
-                <h4>UI自动化</h4>
-                <p>查看UI自动化测试帮助文档</p>
-              </div>
-            </div>
-            <div class="feature-item" @click="openHelpDoc('https://gitee.com/li-guanbiao/yun-glenautotest/wikis/%E4%BA%91%E6%B5%8B%E5%B8%AE%E5%8A%A9%E6%96%87%E6%A1%A3/%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95%E5%B8%AE%E5%8A%A9%E6%96%87%E6%A1%A3')">
-              <div class="feature-icon" style="background: #fffbe6; color: #faad14">
-                <ApartmentOutlined />
-              </div>
-              <div class="feature-content">
-                <h4>性能测试</h4>
-                <p>查看性能测试帮助文档</p>
+                <h4>CI触发说明</h4>
+                <p>Gitee / GitHub 流水线触发平台用例</p>
               </div>
             </div>
           </div>
